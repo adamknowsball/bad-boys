@@ -3,7 +3,6 @@ Recordings from freesound.org, all CC0, taken from the ESC-50 collection by Karo
 eng_idle: "Motorbike Idling.wav" by lmbubec, http://www.freesound.org/people/lmbubec/sounds/119455/
 eng_mid: "chainsaw.WAV" by stomachache, http://www.freesound.org/people/stomachache/sounds/47250/
 eng_high: "chainsaw.wav" by UncleSigmund, http://www.freesound.org/people/UncleSigmund/sounds/116765/
-motor: "hoover.mp3" by winsx87, http://www.freesound.org/people/winsx87/sounds/152020/
 car: "Car Engine Idling.wav" by jpkweli, http://www.freesound.org/people/jpkweli/sounds/154758/
 wind: "wind3.wav" by eliasheuninck, http://www.freesound.org/people/eliasheuninck/sounds/29532/
 birds: "binaural-birds-06-05-2013.flac" by dwareing, http://www.freesound.org/people/dwareing/sounds/187769/

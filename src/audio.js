@@ -1,7 +1,7 @@
 // Real recordings (public/snd, see CREDITS.txt) mixed with WebAudio. A few cartoon noises are synthesised.
 import {clamp,lerp} from './core.js';
 import {LINES} from './lines.js';
-const B={},LOOPS='eng_idle eng_mid eng_high motor car wind birds birds2 crickets fire stream siren typing'.split(' '),SHOTS='bang_s0 bang_s1 bang_s2 bang_m bang_l bang_xl step_road0 step_road1 step_road2 step_road3 step_gravel0 step_gravel1 step_gravel2 step_wood0 step_wood1 step_wood2 step_floor0 step_floor1 step_floor2 step_floor3 laugh0 laugh1 laugh2 laugh3 laugh4 bark0 bark1 rooster cow sheep bells horn hornbike alarm bell door knock0 knock1 pour splash glass click0 click1 can cheer'.split(' ');
+const B={},LOOPS='eng_idle eng_mid eng_high car wind birds birds2 crickets fire stream siren typing'.split(' '),SHOTS='bang_s0 bang_s1 bang_s2 bang_m bang_l bang_xl step_road0 step_road1 step_road2 step_road3 step_gravel0 step_gravel1 step_gravel2 step_wood0 step_wood1 step_wood2 step_floor0 step_floor1 step_floor2 step_floor3 laugh0 laugh1 laugh2 laugh3 laugh4 bark0 bark1 rooster cow sheep bells horn hornbike alarm bell door knock0 knock1 pour splash glass click0 click1 can cheer'.split(' ');
 async function load(n){const r=await fetch(`snd/${n}.mp3`);if(!r.ok)throw Error(n);return C.decodeAudioData(await r.arrayBuffer())}
 /** trim codec padding and overlap the ends so the recording loops without a click */
 function seamless(b,x=.18){const d=b.getChannelData(0),r=b.sampleRate;let a=0,e=d.length-1;while(a<e&&Math.abs(d[a])<.01)a++;while(e>a&&Math.abs(d[e])<.01)e--;a+=r*.01|0;e-=r*.02|0;const n=e-a,f=Math.min(x*r|0,n/3|0),o=C.createBuffer(1,n-f,r),q=o.getChannelData(0);for(let i=0;i<n-f;i++)q[i]=d[a+i];for(let i=0;i<f;i++){const t=i/f;q[i]=d[a+i]*Math.sqrt(t)+d[a+n-f+i]*Math.sqrt(1-t)}return o}
@@ -23,17 +23,16 @@ export function initAudio(){if(C){C.resume();return}C=new (window.AudioContext||
   const taps=[.31,.47,.72,.95,1.32,1.7,2.2];rev=C.createConvolver();rev.buffer=buf(3.6,(t,i,c)=>{let v=rnd()*Math.exp(-t*2.1)*.05*(t>.12?1:0);for(const k of taps){const d=t-k*(c?1.04:1);if(d>0&&d<.12)v+=rnd()*Math.exp(-d*46)*Math.exp(-k*1.15)*.55}return v},2);revG=g(.35);rev.connect(revG);
   // two-stroke single: idle, mid and full-throttle recordings blended by engine speed
   const e=N.eng={g:g(0)};e.lp=filt('lowpass',3000,.5,e.g);e.rv=g(.10,rev);e.g.connect(e.rv);for(const k of['eng_idle','eng_mid','eng_high'])N[k]={g:g(0,e.lp)};
-  N.motor={g:g(0)};N.car={g:g(0)};N.birds={g:g(0)};N.birds2={g:g(0)};N.crickets={g:g(0)};N.siren={g:g(0)};N.siren.g.connect(rev);loadAll();
-  // hub motor: inverter tone stack
-  const m=N.mot={g:g(0),o:[]};for(const[h,a,ty]of[[1,.5,'triangle'],[2.01,.22,'sine'],[6,.16,'sawtooth'],[12.02,.05,'square']]){const o=C.createOscillator();o.type=ty;o.frequency.value=100;o.connect(g(a,m.g));o.start();m.o.push([o,h])}
+  N.car={g:g(0)};N.birds={g:g(0)};N.birds2={g:g(0)};N.crickets={g:g(0)};N.siren={g:g(0)};N.siren.g.connect(rev);loadAll();
+  // hub motor: one steady hum with a soft whine on top, no recording, so there is nothing to loop
+  const m=N.mot={g:g(0),o:[]};m.lp=filt('lowpass',900,.3,m.g);for(const[h,a,ty]of[[1,.55,'triangle'],[2,.30,'sine'],[3.01,.12,'sine'],[7,.07,'sine']]){const o=C.createOscillator();o.type=ty;o.frequency.value=100;o.connect(g(a,m.lp));o.start();m.o.push([o,h])}
   N.wind={g:g(0)};N.wind.f=filt('lowpass',900,.4,N.wind.g);N.tyre={g:g(0)};N.tyre.f=filt('lowpass',700,.7,N.tyre.g);loop(noiseB,N.tyre.f,.6);N.skid={g:g(0)};N.skid.f=filt('bandpass',1150,5,N.skid.g);loop(noiseB,N.skid.f,1.3);
 N.stream={g:g(0)};N.stream.f=filt('lowpass',4200,.4,N.stream.g);N.fire={g:g(0)};Au.on=true;Au.ctx=C}
 function wire(n){const k=N[n];if(k)k.s=loop(B[n],k.f||k.g)}
 export const setVol=v=>{Au.vol=v;if(out)set(out.gain,v)};
 const sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 export function engine(kind,rpm,thr,on,shift,loud=1){if(!C)return;const e=N.eng,m=N.mot;if(kind==='beta'&&on){const hz=lerp(30,178,rpm),a=1-sst(42,66,hz),c=sst(112,150,hz),b=(1-a)*(1-c);const L=[['eng_idle',a*.9,hz/32],['eng_mid',b,hz/132],['eng_high',c*1.05,hz/170]];for(const[n,v,r]of L){set(N[n].g.gain,v,.05);if(N[n].s)set(N[n].s.playbackRate,clamp(r,.35,2.4),.04)}set(e.lp.frequency,lerp(1100,9000,clamp(thr*.75+rpm*.35,0,1)),.05);set(e.g.gain,lerp(.20,.62,clamp(thr*.65+rpm*.35,0,1))*(shift?.45:1)*loud,.045)}else set(e.g.gain,0,.08);
-  set(N.motor.g.gain,kind==='scooter'&&on?clamp(rpm*5,0,1)*(.05+thr*.12):0,.08);if(N.motor.s)set(N.motor.s.playbackRate,.45+rpm*1.25,.06);
-  if(kind==='scooter'&&on){for(const[o,h]of m.o)set(o.frequency,Math.max(30,rpm*430*h),.05);set(m.g.gain,(.006+thr*.026)*clamp(rpm*6,0,1)+rpm*.006,.06)}else set(m.g.gain,0,.08)}
+  if(kind==='scooter'&&on){for(const[o,h]of m.o)set(o.frequency,(55+rpm*300)*h,.12);set(m.lp.frequency,700+rpm*1500,.2);/* speed sets the level; the throttle only leans on it, slowly, so tapping W does not switch the sound on and off */set(m.g.gain,clamp(rpm*4,0,1)*(.040+rpm*.022+thr*.016),.28)}else set(m.g.gain,0,.18)}
 let rideW=0,calm=1;
 /** nearest traffic: distance and speed */
 export function traffic(d,v,cop,cd){if(!C)return;set(N.car.g.gain,d<70?.5*Math.pow(at(d),1.6)*(1-d/70):0,.12);if(N.car.s)set(N.car.s.playbackRate,.9+v*.055,.15);set(N.siren.g.gain,cop&&cd<260?.42*at(cd)*(1-cd/260):0,.12)}

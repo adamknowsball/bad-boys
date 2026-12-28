@@ -27,7 +27,7 @@ def hits(name,k,n,L,**o):
   for i,(v,t) in enumerate(q):s=max(0,int((t-.012)*SR));save(f'{name}{i}',x[s:s+int(L*SR)],fo=L*.45,**o)
   print(name,len(q))
 # loops (cross-faded in the game)
-for a in[('eng_idle','3-119455-A',.3,3.6),('eng_mid','1-47250-A',1.0,3.0),('eng_high','1-116765-A',1.85,2.75),('motor','3-152020-A',.8,4.2),('car','3-154758-A',.3,3.5),('wind','1-29532-A',.2,4.8),('birds','4-187769-A',0,5),('birds2','4-223127-A',0,5),('crickets','4-202749-A',0,5),('fire','4-181563-A',0,5),('stream','1-54958-A',0,5),('siren','2-70936-A',0,4.9),('typing','5-234923-A',0,1.6)]:
+for a in[('eng_idle','3-119455-A',.3,3.6),('eng_mid','1-47250-A',1.0,3.0),('eng_high','1-116765-A',1.85,2.75),('car','3-154758-A',.3,3.5),('wind','1-29532-A',.2,4.8),('birds','4-187769-A',0,5),('birds2','4-223127-A',0,5),('crickets','4-202749-A',0,5),('fire','4-181563-A',0,5),('stream','1-54958-A',0,5),('siren','2-70936-A',0,4.9),('typing','5-234923-A',0,1.6)]:
   try:cut(*a,rate=96)
   except Exception as e:print('SKIP',a,repr(e))
 hits('bang_s','2-117617-A',3,.55);cut('bang_m','5-160614-A',3.78,4.9,fo=.5);cut('bang_l','1-160563-A',2.42,4.9,fo=1.2);cut('bang_xl','2-117616-A',0,1.75,fo=.6)
