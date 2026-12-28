@@ -1,6 +1,6 @@
 // Wrap-around grass field evaluated entirely on the GPU.
 import * as THREE from 'three';
-import {W,Q,tex} from './core.js';
+import {W,Q,TOWN,tex} from './core.js';
 import {U} from './env.js';
 import {TU} from './terrain.js';
 export async function makeGrass(scene){const map=await tex('grass',{repeat:false,aniso:4});map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;const n=W.n;
@@ -12,7 +12,7 @@ float hh(ivec2 p){return texelFetch(tH,clamp(p,ivec2(0),ivec2(${n-1})),0).r;}
 float hgt(vec2 w){vec2 g=(w+uHalf)/uStep;ivec2 i=ivec2(floor(g));vec2 f=fract(g);float a=hh(i),b=hh(i+ivec2(1,0)),c=hh(i+ivec2(0,1)),d=hh(i+ivec2(1,1));return f.x+f.y<1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);}
 vec2 h2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}`).replace('#include <beginnormal_vertex>',`
 vec2 id=floor(uC/${sp.toFixed(3)})+aC-${(cnt/2).toFixed(1)};vec2 r=h2(id),r2=h2(id+71.3);vec2 w=(id+r)*${sp.toFixed(3)};vec2 uvw=(w+uHalf)/uSize;vec3 sd=(textureLod(tSdf,uvw,0.).rgb*255.-128.)/14.;vec3 mk=textureLod(tMask,uvw,0.).rgb,m2=textureLod(tMask2,uvw,0.).rgb;vec3 nA=textureLod(tNoise,w*.0043,0.).rgb,nB=textureLod(tNoise,w*.031,0.).rgb;
-float dist=distance(w,uC);float cut=min(min(sd.x-.10,sd.y>0.?sd.y:(abs(sd.y+1.35)<.28?.12:-1.)),sd.z);float keep=smoothstep(.0,.55,cut+(r2.x-.5)*.35)*step(m2.b,.35)*step((m2.r*255.-128.)/14.,99.)*smoothstep(-.1,.5,(m2.r*255.-128.)/14.);
+float dist=distance(w,uC);float cut=min(min(sd.x-${TOWN?'(m2.g>.5?2.45:.10)':'.10'},sd.y>0.?sd.y:(abs(sd.y+1.35)<.28?.12:-1.)),sd.z);float keep=smoothstep(.0,.55,cut+(r2.x-.5)*.35)*step(m2.b,.35)*step((m2.r*255.-128.)/14.,99.)*smoothstep(-.1,.5,(m2.r*255.-128.)/14.);
 float fo=mk.r;keep*=mix(1.,step(.80,r2.y)*.9,smoothstep(.3,.65,fo))*(1.-smoothstep(.3,.5,mk.g))*step(abs(w.x),uHalf-4.)*step(abs(w.y),uHalf-4.);keep*=1.-smoothstep(.3,.6,m2.g)*step(.42,r.y);keep*=smoothstep(${r1.toFixed(1)},${(r1*.78).toFixed(1)},dist)*smoothstep(${(r0*.8-.01).toFixed(2)},${r0.toFixed(1)},dist+.01);
 float tall=mix(.16+.42*smoothstep(.3,.7,nB.g)+.22*nA.r,.13,smoothstep(.25,.6,m2.g))*mix(1.,1.25,mk.b)*${hm.toFixed(2)};float ht=tall*(.45+1.1*r2.x*r2.x+.2*nB.r)*keep;float gy=hgt(w);vec3 objectNormal=normalize(vec3((hgt(w-vec2(1.,0.))-hgt(w+vec2(1.,0.)))*.5,1.,(hgt(w-vec2(0.,1.))-hgt(w+vec2(0.,1.)))*.5));
 float dry=smoothstep(.45,.75,nA.b)*.6+mk.b*.5;vT=mix(vec3(1.04,1.0,.80),vec3(1.62,1.32,.78),clamp(dry*(.6+.8*r2.y),0.,1.))*mix(.75,1.15,nA.g)*mix(.85,1.15,r2.y);`).replace('#include <begin_vertex>',`float an=r.x*6.283;vec2 xz=mat2(cos(an),-sin(an),sin(an),cos(an))*position.xz*${wd.toFixed(2)}*(.7+.6*r2.y)*mix(.42,1.,smoothstep(.12,.45,tall))*step(.02,keep);float gust=sin(uTime*1.7+w.x*.12+w.y*.09)*.5+sin(uTime*3.1+w.x*.5)*.2+.35;vec3 transformed=vec3(w.x+xz.x+gust*uWind*.22*position.y*ht,gy-.03+position.y*ht,w.y+xz.y+gust*uWind*.14*position.y*ht);vTop=position.y;`);

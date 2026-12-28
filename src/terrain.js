@@ -1,6 +1,6 @@
 // GPU displaced, chunked terrain with a layered photo-textured splat shader.
 import * as THREE from 'three';
-import {W,Q,img,progress,clamp,height} from './core.js';
+import {W,Q,TOWN,img,progress,clamp,height} from './core.js';
 import {fogUniforms} from './env.js';
 export const TU={};
 async function layers(names,srgb){progress.add(names.length);const B=await Promise.all(names.map(n=>img(`tex/${n}.webp`)));const S=Q.level?1024:512,d=new Uint8Array(S*S*4*names.length),c=new OffscreenCanvas(S,S),x=c.getContext('2d',{willReadFrequently:true});B.forEach((b,i)=>{x.drawImage(b,0,0,S,S);d.set(x.getImageData(0,0,S,S).data,i*S*S*4)});const t=new THREE.DataArrayTexture(d,S,S,names.length);t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=[2,4,8,16][Q.level];t.needsUpdate=true;return t}
@@ -42,6 +42,8 @@ vec3 rnW=vec3(0.);if(rk>.01){vec3 p=vec3(vW.x,vY,vW.y);vec3 an=pow(abs(bn),vec3(
 float jt=(nC.r-.5)*.8+(nB.g-.5)*.5;float half_=1.35;float tc=sd.y+half_;float rut=smoothstep(.62,.18,abs(tc-.78)+jt*.35);float trk=smoothstep(.35,-.25,sd.y+jt*.7);float dir=max(trk*max(rut,.28+.3*nB.b),smoothstep(.25,-.2,sd.z+jt*.6)*.85);
 float verge=smoothstep(.95,.05,sd.x+jt*.7)*.85;float bed=smoothstep(1.1,-.3,wd+jt);float di=max(max(dir,verge),bed);
 if(di>.01){vec3 D=LAY(4.,1.3)*mix(vec3(.80,.70,.58),vec3(1.0,.95,.86),nB.r);D=mix(D,D*.52,bed);C=mix(C,D,di);tn=mix(tn,(texture(tNrm,vec3(u1*1.3,4.)).xyz*2.-1.)*1.1,di);gR=mix(gR,.9-.5*bed,di);}
+${TOWN?`// town pavements
+float pvm=max(smoothstep(.12,-.12,sd.z+jt*.12)*(1.-smoothstep(.2,.5,mk.r)),smoothstep(2.45,2.35,sd.x)*smoothstep(.45,.55,m2.g));if(pvm>.01){vec2 sl=abs(fract(vW*.8)-.5);float jn=mix(1.-.28*smoothstep(.485,.497,max(sl.x,sl.y)),1.,far);vec3 P=(texture(tAlb,vec3(u1*1.6,5.)).rgb*.7+.075)*vec3(1.55,1.50,1.42)*mix(.85,1.08,nB.r)*jn;C=mix(C,P,pvm);tn=mix(tn,vec3(0.,0.,1.),pvm*.7);gR=mix(gR,.9,pvm);}`:''}
 // asphalt: soft broken edge, worn wheel paths, patches
 float rd=smoothstep(.10,-.06,sd.x+(nC.b-.5)*.32);if(rd>.0){vec3 A=mix(texture(tAlb,vec3(u1*1.6,5.)).rgb,texture(tAlb,vec3(u2*1.3,5.)).rgb,.4)*mix(.82,1.22,nA.r)*vec3(1.02,1.,.97);float ec=-sd.x;A*=1.+.10*smoothstep(.5,.0,abs(ec-1.1))-.0;A=mix(A*vec3(.86,.80,.70),A,smoothstep(.0,.55,ec+jt*.2));C=mix(C,A*1.12,rd);tn=mix(tn,(texture(tNrm,vec3(u1*1.6,5.)).xyz*2.-1.)*.8,rd);gR=mix(gR,.88-.10*nB.b,rd);rnW*=1.-rd;}
 C*=mix(1.,.80,smoothstep(.6,.3,nC.b)*.35);gN=normalize(blendN(bn,vec3(tn.x,-tn.y,0.)*mix(.85,.25,far))+rnW*rk*mix(1.,.6,far));

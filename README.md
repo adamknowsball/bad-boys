@@ -14,6 +14,8 @@ A 3D browser game about a teenager in Záskalie, Slovakia. Wake up, ride a Beta 
 - `public/`: baked map, textures, models.
 - `tools/`: scripts that made those files. `bake_world.py` map, `textures.py`, `people.py`, `blender/` bikes and car (Blender Python), `helmet.py`, `road_tex.py`, `sounds.py`, `voices.py`. `tools/test/physics.mjs` checks the riding physics.
 
+There are two maps, loaded one at a time: Záskalie (`public/world/`) and Považská Bystrica with Považská Teplá (`public/world/pov/`). Riding out on the main road reloads the page with the other one and carries the save along (`travel` and `arrive` in `main.js`). `town.js` builds the town with detailed blocks only around the player, `jobs.js` holds its jobs and quests, `tools/bake_world.py pov` bakes its map. Add `?map=pov` to start there.
+
 ## Credits
 
 - Map data © OpenStreetMap contributors (ODbL), via Overture Maps. Elevation: Mapzen terrain tiles on AWS.
@@ -22,4 +24,4 @@ A 3D browser game about a teenager in Záskalie, Slovakia. Wake up, ride a Beta 
 - Sounds: CC0 freesound recordings picked from the ESC-50 collection, listed in `public/snd/CREDITS.txt`. Voices: computer-generated with Piper (sk_SK lili, CC0 dataset).
 - Engine: three.js (MIT). Fonts: Barlow Condensed and Permanent Marker.
 
-Fan-made. Interiors and people are made up. Not connected to Beta, KuKirin, Fox or any firecracker brand.
+Fan-made. Interiors, people, jobs and pay are made up. Business names in the town only mark real places from the map; none is connected to this game. Not connected to Beta, KuKirin, Fox or any firecracker brand.

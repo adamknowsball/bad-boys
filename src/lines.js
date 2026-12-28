@@ -1,7 +1,7 @@
 // Everything people say, in Slovak. tools/voices.py turns each line into public/snd/v/<id>.mp3.
 // voice: [speed, pitch] applied to the recorded Slovak voice model.
-export const VOICE={mum:[1.0,.96],you:[1.08,.84],kov:[.95,.90],hud:[.92,.68],jano:[.86,.62],sused:[1.0,.70],suseda:[1.05,1.0],vodic:[1.1,.72],policajt:[.95,.66],skolnik:[1.0,.67],matus:[1.05,.80],nina:[1.08,1.06]};
-export const NAME={mum:'Mama',you:'Ja',kov:'Pani Kováčová',hud:'Pán Hudák',jano:'Dedo Jano',sused:'Sused',suseda:'Suseda',vodic:'Vodič',policajt:'Policajt',skolnik:'Školník',matus:'Matúš',nina:'Nina'};
+export const VOICE={mum:[1.0,.96],you:[1.08,.84],kov:[.95,.90],hud:[.92,.68],jano:[.86,.62],sused:[1.0,.70],suseda:[1.05,1.0],vodic:[1.1,.72],policajt:[.95,.66],skolnik:[1.0,.67],matus:[1.05,.80],nina:[1.08,1.06],pizza:[1.02,.68],pekar:[.92,.60],vedu:[1.05,.93],umyv:[1.0,.72],mech:[.98,.64],zak:[1.02,.97]};
+export const NAME={mum:'Mama',you:'Ja',kov:'Pani Kováčová',hud:'Pán Hudák',jano:'Dedo Jano',sused:'Sused',suseda:'Suseda',vodic:'Vodič',policajt:'Policajt',skolnik:'Školník',matus:'Matúš',nina:'Nina',pizza:'Šéf pizzerie',pekar:'Pekár',vedu:'Vedúca',umyv:'Majster',mech:'Mechanik',zak:'Zákazník'};
 export const LINES={
   wake:['you','Ešte päť minút... Nie. Dnes bude dobrý deň.'],
   mum1:['mum','Dobré ráno! Rovno do školy, prilbu na hlavu a dnes žiadne problémy. Sľubuješ?'],
@@ -24,4 +24,16 @@ export const LINES={
   nina1:['nina','No konečne! Daj to na plné!'],nina2:['nina','Reprák je mŕtvy. Nemáš doma baterku?'],nina3:['nina','Na najväčšieho grázla v Záskalí!'],
   bell1:['sused','Vidím ťa! Poznám tvojich rodičov!'],bell2:['sused','Haló? Je tu niekto? Zase tie decká!'],
   snack:['you','Na, daj si Horalku. A nikomu ani slovo.'],
-  bins:['you','Ty kokso, to bola pecka!'],crash:['you','Au! To bolelo.']};
+  bins:['you','Ty kokso, to bola pecka!'],crash:['you','Au! To bolelo.'],
+  t_town:['you','Považská Bystrica. Tu sa dá aj niečo zarobiť.'],t_swim:['you','Brr! Váh je studený ako ľad.'],
+  t_crew:['matus','Čau! Konečne si tu. Dnes ideme do mesta.'],t_crew2:['nina','Potrebuješ prachy? Pizzeria, pekáreň aj autoumyváreň hľadajú ľudí.'],
+  t_pizza:['pizza','Tri pizze, tri adresy. Leť, kým sú horúce!'],t_pizza2:['pizza','Výborne! Tu máš výplatu. Príď aj zajtra.'],
+  t_bread:['pekar','Chlieb je ešte teplý. Štyria zákazníci čakajú, tak švihaj.'],t_bread2:['pekar','Dobrá robota, chlapče. Na, tu máš peniaze.'],
+  t_kauf:['vedu','Ľudia nechali vozíky po celom parkovisku. Prines ich späť ku vchodu.'],t_kauf2:['vedu','Všetky sú späť. Ďakujem, tu je výplata.'],
+  t_wash:['umyv','Pozri na tú špinu! Zober si špongiu a poriadne ho vydrhni.'],t_wash2:['umyv','Lesklý ako nový! Zaslúžiš si každé euro.'],
+  t_moto:['mech','Prejdi všetky brány a hlavne mi nič nerozbi.'],t_moto2:['mech','Ide ako hodinky. Máš talent, chlapče.'],
+  t_race:['matus','Môj čas neprekonáš. Stavíme sa?'],t_race2:['matus','To nie je možné! Dobre, vyhral si.'],
+  t_kebab:['you','Tri kebaby, všetko, a veľa cesnaku.'],t_kebab2:['nina','Ty si zlatý! Umierali sme od hladu.'],
+  t_castle:['you','Ty kokso, odtiaľto vidno celé mesto!'],
+  t_kino:['nina','Prišiel si! Ten film musí byť dobrý.'],t_kino2:['nina','To bol super večer. Zajtra znova?'],
+  t_thx1:['zak','Mňam, vonia to skvele. Drobné si nechaj.'],t_thx2:['zak','Ďakujem, to bolo rýchle!'],t_thx3:['zak','Už som myslela, že neprídeš. Ďakujem!']};

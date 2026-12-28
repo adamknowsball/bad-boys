@@ -15,10 +15,14 @@ export function pixels(bm){const c=new OffscreenCanvas(bm.width,bm.height),x=c.g
 const tc=new Map();
 export async function tex(name,{srgb=true,repeat=true,aniso=8,flip=true}={}){const k=name+srgb+repeat+flip;if(tc.has(k))return tc.get(k);
   const p=(async()=>{const r=await fetch(`tex/${name}.webp`);const b=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:flip?'flipY':'none'});const t=new THREE.Texture(b);t.flipY=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=aniso;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.needsUpdate=true;progress.tick(name);return t})();tc.set(k,p);return p}
+// Which of the two maps is loaded: Záskalie or the town. A trip between them reloads the page and carries the state along.
+const qp=new URLSearchParams(location.search);export let trip=null;try{trip=JSON.parse(sessionStorage.getItem('badboys.trip'));sessionStorage.removeItem('badboys.trip')}catch{}
+export const MAP=trip?.to||qp.get('map')||'zas',TOWN=MAP==='pov';
+export const MAIN=new Set(['tertiary','secondary','primary','trunk']);
 export const W={};
 export async function loadWorld(){
-  progress.add(9);
-  const [j,hb,sdf,mk,mk2,trees,far]=await Promise.all([fetch('world/world.json').then(r=>r.json()),bin('world/height.bin'),img('world/sdf.png'),img('world/mask.png'),img('world/mask2.png'),bin('world/trees.bin'),bin('world/far.bin')]);
+  progress.add(9);const d=TOWN?'world/pov/':'world/';
+  const [j,hb,sdf,mk,mk2,trees,far]=await Promise.all([fetch(d+'world.json').then(r=>r.json()),bin(d+'height.bin'),img(d+'sdf.png'),img(d+'mask.png'),img(d+'mask2.png'),bin(d+'trees.bin'),bin(d+'far.bin')]);
   Object.assign(W,j);const n=W.n,N=n*n,u=new Uint8Array(hb),h=new Float32Array(N);let lineStart=0;
   for(let y=0;y<n;y++){let v=0;for(let x=0;x<n;x++){const i=y*n+x;let d=u[i]|u[N+i]<<8;if(d>32767)d-=65536;if(x===0){lineStart=(lineStart+d)&0xffff;v=lineStart}else v=(v+d)&0xffff;h[i]=v/100}}
   W.h=h;W.half=W.size/2;W.step=W.size/(n-1);W.m=sdf.width;W.sdf=pixels(sdf);W.mask=pixels(mk);W.mask2=pixels(mk2);W.img={sdf,mk,mk2};W.trees=new DataView(trees);W.nTrees=trees.byteLength/6;W.far=new Int16Array(far);return W}

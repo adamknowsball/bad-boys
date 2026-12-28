@@ -1,18 +1,23 @@
 // Paved roads as their own fine mesh: smooth profiles, crisp edges, markings, posts and guard rails.
 // The 2 m terrain is lowered a little underneath, and height() reads the same triangles that are drawn.
 import * as THREE from 'three';
-import {W,Q,tex,clamp,lerp,sstep,baseHeight,setPatch,setPaved,paved,waterD,addBox,rng} from './core.js';
+import {W,Q,TOWN,MAIN,tex,clamp,lerp,sstep,baseHeight,setPatch,setPaved,paved,waterD,addBox,rng} from './core.js';
 import {fogUniforms} from './env.js';
 import {TU} from './terrain.js';
-const CELL=.6,CH=96,K=CH/CELL,REACH=1.0,ORDER={tertiary:0,unclassified:1,residential:2,service:3,unknown:4};
+// the town has eight times the road length, so its grid is coarser; the shader keeps the edges crisp
+const CELL=TOWN?1.2:.6,CH=96,K=CH/CELL,REACH=1.0,ORDER={primary:0,trunk:0,secondary:0,tertiary:0,primary_link:1,trunk_link:1,secondary_link:1,tertiary_link:1,living_street:2,pedestrian:3,cycleway:4,unclassified:1,residential:2,service:3,unknown:4};
 export const R={roads:[]};
 const key=(x,z)=>Math.round(x*2)+','+Math.round(z*2);
 
 /** join road pieces that continue each other, so profiles and dashes run through */
 function chain(list){const out=[];const L=list.map(r=>({c:r.c,w:r.w,p:r.pts.map(q=>[...q])}));
-  for(;;){let best=null;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a.c!==b.c||Math.abs(a.w-b.w)>.5)continue;for(const ra of[0,1])for(const rb of[0,1]){const A=ra?a.p:[...a.p].reverse(),B=rb?b.p:[...b.p].reverse(),e=A[A.length-1],s=B[0];if(Math.hypot(e[0]-s[0],e[1]-s[1])>.6||A.length<2||B.length<2)continue;const u=A[A.length-2],v=B[1],l1=Math.hypot(e[0]-u[0],e[1]-u[1]),l2=Math.hypot(v[0]-s[0],v[1]-s[1]),d=((e[0]-u[0])*(v[0]-s[0])+(e[1]-u[1])*(v[1]-s[1]))/(l1*l2||1);if(d>.72&&(!best||d>best.d))best={d,i,j,A,B}}}
-    if(!best)break;const m={c:L[best.i].c,w:L[best.i].w,p:[...best.A,...best.B.slice(1)]};L.splice(best.j,1);L.splice(best.i,1);L.push(m)}
-  return L}
+  // candidate joins between road ends, straightest first; each end is used once
+  const ends=new Map(),C=[];L.forEach((q,i)=>{for(const e of[0,1]){const p=e?q.p[q.p.length-1]:q.p[0];for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)for(const[j,f]of ends.get((Math.round(p[0])+u)+','+(Math.round(p[1])+v))||[]){const o=L[j];if(j===i||o.c!==q.c||Math.abs(o.w-q.w)>.5||o.p.length<2||q.p.length<2)continue;const s=f?o.p[o.p.length-1]:o.p[0];if(Math.hypot(p[0]-s[0],p[1]-s[1])>.6)continue;const a=e?q.p[q.p.length-2]:q.p[1],b=f?o.p[o.p.length-2]:o.p[1],l1=Math.hypot(p[0]-a[0],p[1]-a[1]),l2=Math.hypot(b[0]-s[0],b[1]-s[1]),d=((p[0]-a[0])*(b[0]-s[0])+(p[1]-a[1])*(b[1]-s[1]))/(l1*l2||1);if(d>.72)C.push([d,i,e,j,f])}
+    const k=Math.round(p[0])+','+Math.round(p[1]);(ends.get(k)||ends.set(k,[]).get(k)).push([i,e])}});
+  const lk=L.map(()=>[null,null]),up=L.map((_,i)=>i),root=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i};
+  for(const[,i,e,j,f]of C.sort((a,b)=>b[0]-a[0])){if(lk[i][e]||lk[j][f]||root(i)===root(j))continue;lk[i][e]=[j,f];lk[j][f]=[i,e];up[root(i)]=root(j)}
+  const seen=new Set();for(let i=0;i<L.length;i++){if(seen.has(i)||lk[i][0]&&lk[i][1])continue;let k=i,inn=lk[i][0]?1:0;const p=[];for(;;){seen.add(k);const q=inn?[...L[k].p].reverse():L[k].p;p.push(...(p.length?q.slice(1):q));const n=lk[k][inn?0:1];if(!n)break;[k,inn]=n}out.push({c:L[i].c,w:L[i].w,p})}
+  return out}
 function resample(P,st){const o=[P[0]];let acc=0;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1e-6)continue;let t=st-acc;while(t<=l){o.push([a[0]+(b[0]-a[0])*t/l,a[1]+(b[1]-a[1])*t/l]);t+=st}acc=(l-(t-st))}const e=P[P.length-1],q=o[o.length-1];if(Math.hypot(e[0]-q[0],e[1]-q[1])>.3)o.push([...e]);else if(o.length>1)o[o.length-1]=[...e];return o}
 
 export function shapeRoads(){
@@ -22,12 +27,12 @@ export function shapeRoads(){
   const hits=[];
   /** nearest point on every road close to (x,z), for roads with index < lim */
   const query=(x,z,lim,reach)=>{hits.length=0;const r=Math.ceil(reach/hc),ci=Math.floor(x/hc),cj=Math.floor(z/hc);for(let i=ci-r;i<=ci+r;i++)for(let j=cj-r;j<=cj+r;j++){const l=H.get(i*4096+j);if(!l)continue;for(const[ri,k]of l){if(ri>=lim)continue;const q=roads[ri],a=q.p[k],b=q.p[k+1],dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz,t=clamp(((x-a[0])*dx+(z-a[1])*dz)/L,0,1),ex=x-a[0]-dx*t,ez=z-a[1]-dz*t,d=Math.hypot(ex,ez);let h=hits.find(o=>o.r===ri);if(!h)hits.push(h={r:ri,d:1e9});if(d<h.d){h.d=d;h.k=k;h.t=t;h.side=dx*ez-dz*ex>0?1:-1}}}return hits};
-  const surf=(x,z,lim=1e9)=>{let sw=0,y=0;for(const h of query(x,z,lim,13)){const q=roads[h.r],yy=lerp(q.y[h.k],q.y[h.k+1],h.t),e=Math.max(0,h.d-q.w*.42),f=Math.max(0,1-h.d/14);const w=f*f*(q.c==='tertiary'?6:1)/((e*e+.06)*(1+e));sw+=w;y+=yy*w}return sw>0?y/sw:null};
+  const surf=(x,z,lim=1e9)=>{let sw=0,y=0;for(const h of query(x,z,lim,13)){const q=roads[h.r],yy=lerp(q.y[h.k],q.y[h.k+1],h.t),e=Math.max(0,h.d-q.w*.42),f=Math.max(0,1-h.d/14);const w=f*f*(MAIN.has(q.c)?6:1)/((e*e+.06)*(1+e));sw+=w;y+=yy*w}return sw>0?y/sw:null};
   const pads=W.pads||[];
   roads.forEach((q,ri)=>{let p=resample(q.p,2);for(let it=0;it<6;it++){const o=p.map(a=>a);for(let i=1;i<p.length-1;i++)o[i]=[(p[i-1][0]+2*p[i][0]+p[i+1][0])/4,(p[i-1][1]+2*p[i][1]+p[i+1][1])/4];p=o}q.p=p;const n=p.length,y=p.map(a=>baseHeight(a[0],a[1])),pin=new Uint8Array(n);
     // side roads meet the bigger road at its own height
     p.forEach((a,i)=>{for(const h of query(a[0],a[1],ri,8))if(h.d<roads[h.r].w/2+.6){y[i]=surf(a[0],a[1],ri);pin[i]=1;break}for(const c of pads)if(Math.abs(a[0]-c.r[0])<c.r[2]/2+9&&Math.abs(a[1]-c.r[1])<c.r[3]/2+9)pin[i]=1});
-    const its=q.c==='tertiary'?150:60;let Y=Float64Array.from(y);for(let it=0;it<its;it++){const o=Float64Array.from(Y);for(let i=0;i<n;i++)if(!pin[i])o[i]=(Y[Math.max(0,i-1)]+2*Y[i]+Y[Math.min(n-1,i+1)])/4;Y=o}
+    const its=MAIN.has(q.c)?150:60;let Y=Float64Array.from(y);for(let it=0;it<its;it++){const o=Float64Array.from(Y);for(let i=0;i<n;i++)if(!pin[i])o[i]=(Y[Math.max(0,i-1)]+2*Y[i]+Y[Math.min(n-1,i+1)])/4;Y=o}
     q.y=Y;q.s=new Float32Array(n);for(let i=1;i<n;i++)q.s[i]=q.s[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);for(let i=0;i<n-1;i++)put((p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2,[ri,i])});
   R.roads=roads;
   /** distance to the paved edge with rounded corners where roads join */
@@ -39,7 +44,7 @@ export function shapeRoads(){
   for(let cj=0;cj<nc;cj++)for(let ci=0;ci<nc;ci++){const x0=ci*CH-W.half,z0=cj*CH-W.half;let any=false;for(let a=0;a<=12&&!any;a++)for(let b=0;b<=12;b++)if(paved(x0+a*8,z0+b*8)<6.5){any=true;break}if(!any)continue;
     const E=new Float32Array(P*P).fill(9),Yy=new Float32Array(P*P),A=new Float32Array(P*P*4);let cnt=0;
     for(let j=0;j<P;j++)for(let i=0;i<P;i++){const x=x0+i*CELL,z=z0+j*CELL,k=j*P+i,g=paved(x,z);if(g>3.2)continue;query(x,z,1e9,13);let e=hits.length?edge(x,z):9;const pad=g<e-.7;if(pad)e=g;if(e>REACH+CELL*1.5)continue;
-      let m=null,o=null,es=9;for(const h of hits){const q=roads[h.r];if(!o||h.d-q.w/2<o.d-roads[o.r].w/2)o=h;if(q.c==='tertiary'&&(!m||h.d<m.d))m=h}for(const h of hits)if(h!==m)es=Math.min(es,h.d-roads[h.r].w/2);
+      let m=null,o=null,es=9;for(const h of hits){const q=roads[h.r];if(!o||h.d-q.w/2<o.d-roads[o.r].w/2)o=h;if(MAIN.has(q.c)&&(!m||h.d<m.d))m=h}for(const h of hits)if(h!==m)es=Math.min(es,h.d-roads[h.r].w/2);
       const T=baseHeight(x,z);let y=surf(x,z);if(pad)y=y===null?T+.035:lerp(y,T+.035,sstep(.2,3,hits.length?edge(x,z):9));
       if(e>.25)y=lerp(y,Math.min(y,T)-.10,sstep(.25,REACH,e));
       E[k]=e;Yy[k]=y;const h=m&&m.d<roads[m.r].w/2+2?m:o;let mk=0,s=0,lat=0;if(h){const q=roads[h.r];s=lerp(q.s[h.k],q.s[h.k+1],h.t);lat=h.side*h.d;if(h===m){const L=q.s[q.s.length-1];mk=sstep(4,14,Math.min(s,L-s))*sstep(.1,1.0,es)}}
@@ -53,10 +58,10 @@ export function shapeRoads(){
 
 export async function makeRoads(scene){
   const [a,nr,d,g4]=await Promise.all([tex('road',{aniso:16}),tex('road_n',{srgb:false,aniso:16}),tex('road_d',{srgb:false,aniso:8}),tex('g4',{aniso:8})]);
-  const mat=new THREE.MeshStandardMaterial({roughness:.9});mat.onBeforeCompile=s=>{Object.assign(s.uniforms,{tA:{value:a},tRn:{value:nr},tD:{value:d},tG:{value:g4},tNoise:TU.tNoise});fogUniforms(s);
+  const mat=new THREE.MeshStandardMaterial({roughness:.9});mat.onBeforeCompile=s=>{Object.assign(s.uniforms,{tA:{value:a},tRn:{value:nr},tD:{value:d},tG:{value:g4},tNoise:TU.tNoise,tMask2:TU.tMask2,uSize:TU.uSize,uHalf:TU.uHalf});fogUniforms(s);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aR;varying vec4 vR;varying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvR=aR;vP=position;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-uniform sampler2D tA,tRn,tD,tG,tNoise;varying vec4 vR;varying vec3 vP;vec3 rN;float rR;`).replace('#include <map_fragment>',`
+uniform sampler2D tA,tRn,tD,tG,tNoise,tMask2;uniform float uSize,uHalf;varying vec4 vR;varying vec3 vP;vec3 rN;float rR;`).replace('#include <map_fragment>',`
 vec2 w=vP.xz;float dist=length(vFogW-cameraPosition),far=smoothstep(12.,70.,dist);
 vec3 nA=texture2D(tNoise,w*.0061).rgb,nB=texture2D(tNoise,w*.043).rgb,nC=texture2D(tNoise,w*.31).rgb,nD=texture2D(tNoise,w*1.7).rgb;
 float e=vR.x+(nC.r-.5)*.10+(nD.g-.5)*.05,al=abs(vR.y);
@@ -75,22 +80,22 @@ float dust=smoothstep(-.75,.0,e+(nC.b-.5)*.5);A=mix(A,A*.55+vec3(.115,.098,.072)
 float rgh=.90-.12*wheel*main_-.10*patch_-.14*smoothstep(.6,.9,dt.b);
 // worn paint: edge lines and a dashed centre line on the main road
 float chip=smoothstep(.30,.52,rt.b*.35+nD.r*.4+nC.g*.45)*(1.-ck);float aw=fwidth(vR.y)*.75+.004;
-float lnE=smoothstep(.055+aw,.055-aw,abs(al-2.52))*(vR.x<-.05?1.:0.);float dash=step(fract(vR.z/9.),.334)*smoothstep(.055+aw,.055-aw,al);
+float lnE=smoothstep(.055+aw,.055-aw,abs(vR.x+.28))*(vR.x<-.05?1.:0.);float dash=step(fract(vR.z/9.),.334)*smoothstep(.055+aw,.055-aw,al);
 float pn=max(lnE,dash)*smoothstep(.86,1.,vR.w)*chip*.86*step(vR.x,.1);A=mix(A,vec3(.62,.61,.57)*mix(.8,1.05,nB.r),pn);rgh=mix(rgh,.62,pn);
 // gravel shoulder
-vec3 G=texture2D(tG,w*.42).rgb*mix(vec3(.74,.70,.64),vec3(1.,.96,.88),nB.r);float gr=smoothstep(-.035,.035,e);
+vec3 G=texture2D(tG,w*.42).rgb*mix(vec3(.74,.70,.64),vec3(1.,.96,.88),nB.r);float gr=smoothstep(-.035,.035,e);${TOWN?`if(e>1.0+(nC.b-.5)*.2)discard;float yd=smoothstep(.45,.55,texture2D(tMask2,(w+uHalf)/uSize).g);vec3 GG=G;vec2 sl=abs(fract(w*.8)-.5);G=(texture2D(tA,w*.5).rgb*.7+.075)*vec3(1.35,1.31,1.24)*mix(.85,1.08,nB.r)*mix(1.-.28*smoothstep(.485,.497,max(sl.x,sl.y)),1.,far);G=mix(vec3(.46,.455,.44)*mix(.8,1.05,nC.g),G,smoothstep(.15,.17,vR.x));G=mix(GG,G,yd);`:''}
 float lip=smoothstep(-.06,.0,e)*smoothstep(.10,.02,e);A*=1.-lip*.35;
 diffuseColor.rgb=mix(A,G,gr);rR=mix(rgh,.95,gr);
 rN=vec3(rt.xy*2.-1.,0.)*mix(.85,.12,far)*(1.-gr*.4);`).replace('#include <roughnessmap_fragment>','float roughnessFactor=rR;').replace('#include <normal_fragment_begin>','vec3 bN=normalize(vNormal);vec3 normal=normalize(bN+(viewMatrix*vec4(rN.x,0.,rN.y,0.)).xyz);vec3 nonPerturbedNormal=bN;').replace('#include <normal_fragment_maps>','')};
   mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2;R.mat=mat;
   const P=K+1;for(const c of R.chunks){const id=new Int32Array(P*P).fill(-1),p=[],nn=[],ar=[],ix=[];const at=(i,j)=>{const k=j*P+i;if(id[k]<0){id[k]=p.length/3;const x=c.x0+i*CELL,z=c.z0+j*CELL,y=c.Y[k];p.push(x,y,z);const h=(a,b,s)=>{const q=(j+b)*P+i+a;return i+a>=0&&i+a<P&&j+b>=0&&j+b<P&&c.E[q]<8?c.Y[q]:null};const l=h(-1,0),r=h(1,0),u=h(0,-1),d=h(0,1);const gx=l!==null&&r!==null?(l-r)/2:l!==null?l-y:r!==null?y-r:0,gz=u!==null&&d!==null?(u-d)/2:u!==null?u-y:d!==null?y-d:0,L=Math.hypot(gx,CELL,gz);nn.push(gx/L,CELL/L,gz/L);ar.push(c.A[k*4],c.A[k*4+1],c.A[k*4+2],c.A[k*4+3])}return id[k]};
     for(let j=0;j<K;j++)for(let i=0;i<K;i++){const k=j*P+i,E=c.E;if(E[k]>8||E[k+1]>8||E[k+P]>8||E[k+P+1]>8)continue;const A=at(i,j),B=at(i+1,j),C=at(i,j+1),D=at(i+1,j+1);ix.push(A,C,B,B,C,D)}
-    if(!ix.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nn,3));g.setAttribute('aR',new THREE.Float32BufferAttribute(ar,4));g.setIndex(ix);g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;scene.add(m)}
+    if(!ix.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nn,3));g.setAttribute('aR',new THREE.Float32BufferAttribute(ar,4));g.setIndex(ix);c.A=null;g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;scene.add(m)}
   furniture(scene)}
 
 function furniture(scene){const r=rng(77),posts=[],rail=[],man=[];
   const nearHouse=(x,z,d)=>W.buildings.some(b=>Math.abs(b.x-x)<d&&Math.abs(b.z-z)<d);
-  for(const q of R.roads){if(q.c!=='tertiary')continue;const n=q.p.length;let next=12,mh=30,runs={1:[],'-1':[]};const flush=s=>{if(runs[s].length>=8)rail.push(runs[s]);runs[s]=[]};
+  for(const q of R.roads){if(!MAIN.has(q.c))continue;const n=q.p.length;let next=12,mh=30,runs={1:[],'-1':[]};const flush=s=>{if(runs[s].length>=8)rail.push(runs[s]);runs[s]=[]};
     for(let i=1;i<n-1;i++){const a=q.p[i-1],b=q.p[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l,[x,z]=q.p[i];if(Math.abs(x)>W.half-14||Math.abs(z)>W.half-14)continue;const town=nearHouse(x,z,38);
       for(const s of[1,-1]){const ox=-tz*s,oz=tx*s,X=x+ox*(q.w/2+.95),Z=z+oz*(q.w/2+.95);const drop=q.y[i]-Math.min(baseHeight(x+ox*7,z+oz*7),baseHeight(x+ox*9.5,z+oz*9.5));const clear=R.edge(X,Z)>.6&&paved(X,Z)>.6;if(drop>1.5&&clear&&waterD(x,z)>2.2)runs[s].push([X,Z,q.y[i]]);else flush(s)}
       if(q.s[i]>next&&!town){next=q.s[i]+30;for(const s of[1,-1]){const X=x-tz*s*(q.w/2+.80),Z=z+tx*s*(q.w/2+.80);if(R.edge(X,Z)>.55&&waterD(X,Z)>1.2)posts.push([X,Z,Math.atan2(tz,tx)+(s>0?0:Math.PI)])}}
