@@ -47,8 +47,8 @@ export class Jobs{
   pos(m,p){if(!m)return null;const a=this.act;if(a&&a.m===m)return a.S[a.i]?.p||m.p;return m.p}
   add(){}
   count(){return this.L.filter(m=>m.done).length}
-  /** a job that starts from the saddle is offered here, so E must not get off the bike */
-  offer(P){return this.on()&&!this.act&&this.L.some(m=>(m.ride||m.r)&&!(m.done&&m.friend&&m.id!=='race')&&!(this.rest[m.id]>0)&&D(m.p,P.p)<(m.r||3.4))}
+  /** true when E belongs to a job here, so it must not also get on or off the bike */
+  offer(P){const foot=P.mode==='foot',a=this.act;if(a){const s=a.S[a.i];return!!(s?.e&&foot&&D(s.p,P.p)<s.r)}return this.on()&&this.L.some(m=>(foot?!m.ride:m.ride||m.r)&&!(m.done&&m.friend&&!['race','kebab'].includes(m.id))&&!(this.rest[m.id]>0)&&D(m.p,P.p)<(m.r||3.4))}
   begin(m){const g=this.g;if(m.from&&g.hour<m.from&&g.hour>5){hud.say('',`Come back after ${m.from}:00.`,3);if(m.film){g.fadeTo(()=>{g.hour=m.from+.1;g.env.set(g.hour,true)})}return}if(m.cost&&g.money<m.cost)return hud.say('',`You need ${m.cost} € for this. Do a paid job first.`,4);if(m.cost)Shop.earn(-m.cost,m.film?'tickets':'kebabs');hud.line(m.start);sfx.good();const S=m.steps();this.sel=m;g.rtT=0;this.act={m,S,i:0,t:m.time?.()||0,h:0};if(!S.length)return this.finish(true)}
   finish(ok,why){const a=this.act,m=a.m,g=this.g;this.act=null;this.push=null;hud.hold(0);for(const t of this.tr)if(!ok)t.visible=false;if(!ok){sfx.bad();hud.toast(`${m.t}\n${why||'Too slow'}`,3);this.rest[m.id]=2;return}m.c++;m.done=true;const rep=m.rep||40;g.rep+=rep;hud.toast(`${m.t}\n+${rep} street cred`,3.2);if(m.pay)Shop.earn(m.pay,m.bet?'from the bet':m.friend?'from the crew':'wages');if(m.end)setTimeout(()=>hud.line(m.end),a.S.length?300:7200);g.pl.cheerT=1.8;this.rest[m.id]=m.friend?20:6;g.save();
     if(m.film)g.fadeTo(()=>{g.hour=21.2;g.env.set(g.hour,true)},1.1);this.sel=null;for(const t of this.tr)setTimeout(()=>{if(!this.act)t.visible=false},9000)}
