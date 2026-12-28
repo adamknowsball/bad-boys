@@ -15,30 +15,32 @@ export function pixels(bm){const c=new OffscreenCanvas(bm.width,bm.height),x=c.g
 const tc=new Map();
 export async function tex(name,{srgb=true,repeat=true,aniso=8,flip=true}={}){const k=name+srgb+repeat+flip;if(tc.has(k))return tc.get(k);
   const p=(async()=>{const r=await fetch(`tex/${name}.webp`);const b=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:flip?'flipY':'none'});const t=new THREE.Texture(b);t.flipY=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=aniso;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.needsUpdate=true;progress.tick(name);return t})();tc.set(k,p);return p}
-// Which of the two maps is loaded: Záskalie or the town. A trip between them reloads the page and carries the state along.
-const qp=new URLSearchParams(location.search);export let trip=null;try{trip=JSON.parse(sessionStorage.getItem('badboys.trip'));sessionStorage.removeItem('badboys.trip')}catch{}
-export const MAP=trip?.to||qp.get('map')||'zas',TOWN=MAP==='pov';
 export const MAIN=new Set(['tertiary','secondary','primary','trunk']);
+// One map: Záskalie around 0,0, the gorge and the town to the west of W.tx.
 export const W={};
+export const inTown=x=>x<W.tx,inMap=(x,z,m=12)=>x>W.x0+m&&x<W.x1-m&&z>W.z0+m&&z<W.z1-m,keep=(p,m)=>{p.x=clamp(p.x,W.x0+m,W.x1-m);p.z=clamp(p.z,W.z0+m,W.z1-m);return p};
 export async function loadWorld(){
-  progress.add(9);const d=TOWN?'world/pov/':'world/';
+  progress.add(9);const d='world/';
   const [j,hb,sdf,mk,mk2,trees,far]=await Promise.all([fetch(d+'world.json').then(r=>r.json()),bin(d+'height.bin'),img(d+'sdf.png'),img(d+'mask.png'),img(d+'mask2.png'),bin(d+'trees.bin'),bin(d+'far.bin')]);
-  Object.assign(W,j);const n=W.n,N=n*n,u=new Uint8Array(hb),h=new Float32Array(N);let lineStart=0;
-  for(let y=0;y<n;y++){let v=0;for(let x=0;x<n;x++){const i=y*n+x;let d=u[i]|u[N+i]<<8;if(d>32767)d-=65536;if(x===0){lineStart=(lineStart+d)&0xffff;v=lineStart}else v=(v+d)&0xffff;h[i]=v/100}}
-  W.h=h;W.half=W.size/2;W.step=W.size/(n-1);W.m=sdf.width;W.sdf=pixels(sdf);W.mask=pixels(mk);W.mask2=pixels(mk2);W.img={sdf,mk,mk2};W.trees=new DataView(trees);W.nTrees=trees.byteLength/6;W.far=new Int16Array(far);return W}
+  Object.assign(W,j);const n=W.nx,N=n*W.nz,u=new Uint8Array(hb),h=new Float32Array(N);let lineStart=0;
+  for(let y=0;y<W.nz;y++){let v=0;for(let x=0;x<n;x++){const i=y*n+x;let d=u[i]|u[N+i]<<8;if(d>32767)d-=65536;if(x===0){lineStart=(lineStart+d)&0xffff;v=lineStart}else v=(v+d)&0xffff;h[i]=v/100}}
+  W.h=h;W.x1=W.x0+W.sx;W.z1=W.z0+W.sz;W.cx=W.x0+W.sx/2;W.cz=W.z0+W.sz/2;W.mw=sdf.width;W.mh=sdf.height;W.px=W.sx/W.mw;W.sdf=pixels(sdf);W.mask=pixels(mk);W.mask2=pixels(mk2);for(const b of[sdf,mk,mk2])b.close();W.trees=new DataView(trees);W.nTrees=trees.byteLength/6;W.far=new Int16Array(far);return W}
 // identical triangle split to the GPU grid
 let patch=null,pavedFn=null;export const setPatch=f=>{patch=f},setPaved=f=>{pavedFn=f};
 /** ground height: terrain, or the paved road mesh where it lies on top */
 export function height(x,z){const t=baseHeight(x,z);if(!patch)return t;const p=patch(x,z);return p!==null&&p>t?p:t}
-export function baseHeight(x,z){const n=W.n;let u=(x+W.half)/W.step,v=(z+W.half)/W.step;u=clamp(u,0,n-1.001);v=clamp(v,0,n-1.001);const i=u|0,j=v|0,a=u-i,b=v-j,h=W.h,k=j*n+i,h00=h[k],h10=h[k+1],h01=h[k+n],h11=h[k+n+1];
+export function baseHeight(x,z){const n=W.nx;let u=(x-W.x0)/W.step,v=(z-W.z0)/W.step;u=clamp(u,0,n-1.001);v=clamp(v,0,W.nz-1.001);const i=u|0,j=v|0,a=u-i,b=v-j,h=W.h,k=j*n+i,h00=h[k],h10=h[k+1],h01=h[k+n],h11=h[k+n+1];
   return a+b<1?h00+(h10-h00)*a+(h01-h00)*b:h11+(h01-h11)*(1-a)+(h10-h11)*(1-b)}
 export function normal(x,z,o=new THREE.Vector3(),e=.8){return o.set(height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)).normalize()}
-function smp(d,c,x,z){const m=W.m;let u=clamp((x+W.half)/W.size*m-.5,0,m-1.001),v=clamp((z+W.half)/W.size*m-.5,0,m-1.001);const i=u|0,j=v|0,a=u-i,b=v-j,k=(j*m+i)*4+c,w=m*4;return lerp(lerp(d[k],d[k+4],a),lerp(d[k+w],d[k+w+4],a),b)}
+function smp(d,c,x,z){const m=W.mw;let u=clamp((x-W.x0)/W.px-.5,0,m-1.001),v=clamp((z-W.z0)/W.px-.5,0,W.mh-1.001);const i=u|0,j=v|0,a=u-i,b=v-j,k=(j*m+i)*4+c,w=m*4;return lerp(lerp(d[k],d[k+4],a),lerp(d[k+w],d[k+w+4],a),b)}
 const dec=v=>(v-128)/14;
 export const paved=(x,z)=>{const i=dec(smp(W.sdf,0,x,z));return pavedFn?pavedFn(x,z,i):i},track=(x,z)=>dec(smp(W.sdf,1,x,z)),path=(x,z)=>dec(smp(W.sdf,2,x,z)),waterD=(x,z)=>dec(smp(W.mask2,0,x,z));
 export const forest=(x,z)=>smp(W.mask,0,x,z)/255,rock=(x,z)=>smp(W.mask,1,x,z)/255,farm=(x,z)=>smp(W.mask,2,x,z)/255,yard=(x,z)=>smp(W.mask2,1,x,z)/255;
 const SURF={asphalt:{n:'asphalt',mu:1.05,rough:.004,drag:.012,dust:0},track:{n:'track',mu:.72,rough:.030,drag:.028,dust:1},path:{n:'path',mu:.68,rough:.034,drag:.032,dust:.7},grass:{n:'grass',mu:.62,rough:.026,drag:.050,dust:.25},forest:{n:'forest',mu:.60,rough:.045,drag:.055,dust:.5},rock:{n:'rock',mu:.8,rough:.06,drag:.03,dust:.3},water:{n:'water',mu:.5,rough:.05,drag:.16,dust:0},floor:{n:'floor',mu:.95,rough:0,drag:.012,dust:0}};
 export function surface(x,z){for(const f of floors)if(f.in(x,z))return SURF.floor;if(paved(x,z)<0)return SURF.asphalt;if(track(x,z)<.1)return SURF.track;if(path(x,z)<.1)return SURF.path;if(waterD(x,z)<-.2)return SURF.water;if(rock(x,z)>.5)return SURF.rock;return forest(x,z)>.5?SURF.forest:SURF.grass}
+// things far from the camera are switched off, checked every few metres
+const far_=[];let cx_=1e9,cz_=1e9;export const cull=(o,x,z,max)=>{far_.push({o,x,z,max});return o};
+export function updateCull(p){if(Math.hypot(p.x-cx_,p.z-cz_)<30)return;cx_=p.x;cz_=p.z;for(const f of far_)f.o.visible=Math.hypot(f.x-p.x,f.z-p.z)<f.max}
 // ---- collision: oriented boxes in a hash grid. {x,z,hx,hz,c,s,y0,y1,tag}
 const cell=16,grid=new Map();export const floors=[];
 export function addBox(x,z,w,d,a,y0=-1e3,y1=1e3,tag=null){const b={x,z,hx:w/2,hz:d/2,c:Math.cos(a),s:Math.sin(a),y0,y1,tag,on:true};const r=Math.hypot(w,d)/2+.1;for(let i=Math.floor((x-r)/cell);i<=Math.floor((x+r)/cell);i++)for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++){const k=i*4096+j;let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(b)}return b}

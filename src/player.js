@@ -1,6 +1,6 @@
 // The teenager: walking, riding, falling, and the camera.
 import * as THREE from 'three';
-import {W,clamp,lerp,damp,angDiff,surface,collide,collideTrees,castBoxes,height} from './core.js';
+import {keep,clamp,lerp,damp,angDiff,surface,collide,collideTrees,castBoxes,height} from './core.js';
 import {Person,helmet} from './people.js';import {ground} from './vehicle.js';import {In,down,hit} from './hud.js';import {sfx} from './audio.js';import {roomAt} from './sites.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 export class Player{
@@ -12,7 +12,7 @@ export class Player{
   crash(vel){const v=this.v;if(!v)return;const p=v.p.clone();const vv=v.v,yw=v.yaw;this.dismount();v.fallen=1;v.v=vv*.6;this.mode='fall';this.fv=V(Math.cos(yw)*vv*.75,Math.min(4.2,1.6+Math.abs(vv)*.18),-Math.sin(yw)*vv*.75);this.p.copy(p);this.p.y+=.9;this.ft=0;this.fq=new THREE.Quaternion();this.shake=1;sfx.crash();sfx.thud(1);return vel}
   update(dt,free){const sens=.0021;if(free){this.cy-=In.mx*sens;this.cp=clamp(this.cp+In.my*sens*.85,-1.35,1.35)}In.mx=In.my=0;const inside=this.room=roomAt(this.p.x,this.p.y+.5,this.p.z);const B=this.body;
     if(this.mode==='foot'){let fx=0,fz=0;if(free){fz=(down('KeyW','ArrowUp')?1:0)-(down('KeyS','ArrowDown')?1:0)+In.ay+(In.pad?.y||0);fx=(down('KeyD','ArrowRight')?1:0)-(down('KeyA','ArrowLeft')?1:0)+In.ax+(In.pad?.x||0)}let L=Math.hypot(fx,fz);if(L>1){fx/=L;fz/=L;L=1}this.crouch=damp(this.crouch,free&&down('KeyC','ControlLeft')?1:0,10,dt);const run=down('ShiftLeft','ShiftRight')||In.pad?.lb;const tgt=L*(this.crouch>.5?1.1:run?5.6:inside?1.75:2.1);this.sp=damp(this.sp,tgt,8,dt);
-      const s=Math.sin(this.cy),c=Math.cos(this.cy);let mx=s*fz-c*fx,mz=c*fz+s*fx;if(L>.05){const w=Math.atan2(mx,mz);this.yaw+=angDiff(this.yaw,w)*(1-Math.exp(-11*dt));this.dx=mx/L;this.dz=mz/L}else if(this.fp)this.yaw=this.cy;const o={x:this.p.x+(this.dx||0)*this.sp*dt,z:this.p.z+(this.dz||0)*this.sp*dt};collide(o,.26,this.p.y+.3,this.p.y+1.5);collideTrees(o,.24);const lim=W.half-8;o.x=clamp(o.x,-lim,lim);o.z=clamp(o.z,-lim,lim);
+      const s=Math.sin(this.cy),c=Math.cos(this.cy);let mx=s*fz-c*fx,mz=c*fz+s*fx;if(L>.05){const w=Math.atan2(mx,mz);this.yaw+=angDiff(this.yaw,w)*(1-Math.exp(-11*dt));this.dx=mx/L;this.dz=mz/L}else if(this.fp)this.yaw=this.cy;const o={x:this.p.x+(this.dx||0)*this.sp*dt,z:this.p.z+(this.dz||0)*this.sp*dt};collide(o,.26,this.p.y+.3,this.p.y+1.5);collideTrees(o,.24);keep(o,8);
       const g=ground(o.x,o.z,this.p.y+.4);if(g-this.p.y>.75&&g-this.p.y>Math.hypot(o.x-this.p.x,o.z-this.p.z)*1.6){this.sp=0}else{this.p.x=o.x;this.p.z=o.z}const g2=ground(this.p.x,this.p.z,this.p.y+.4);if(free&&hit('Space')&&this.p.y-g2<.06){this.vy=3.9}this.vy-=9.8*dt;this.p.y+=this.vy*dt;this.air=this.p.y>g2+.25;if(this.p.y<=g2||(this.vy<=0&&this.p.y-g2<.22)){if(this.vy<-5)sfx.thud(.4);this.p.y=g2;this.vy=0}
       this.stepD+=this.sp*dt;if(this.stepD>(this.sp>3?1.25:.72)&&!this.air){this.stepD=0;if(this.crouch<.5)sfx.step(surface(this.p.x,this.p.z).n)}
       const hy=clamp(angDiff(this.yaw,this.cy),-1.1,1.1);if(!this.cheerT)B.move(dt,this.sp,{crouch:this.crouch,headYaw:Math.abs(hy)<1.05?hy*.8:0,headPitch:this.cp*.4});else{this.cheerT=Math.max(0,this.cheerT-dt);B.gesture(dt,'cheer')}if(this.thr>0){this.thr-=dt*2.4;B.throwT=1-this.thr;B.gesture(0,'throw')}B.root.position.copy(this.p);B.root.rotation.set(0,this.yaw,0)}

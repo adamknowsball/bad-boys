@@ -1,7 +1,7 @@
 // Two-wheeler dynamics: sprung chassis in the pitch plane, two spring/damper wheels, lean + steer, surface grip.
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {W,height,surface,collide,collideTrees,clamp,lerp,damp,floors} from './core.js';
+import {W,keep,inMap,height,surface,collide,collideTrees,clamp,lerp,damp,floors} from './core.js';
 import {WRIST,loadHelmet} from './people.js';
 const G=9.81,H=1/240;
 export const SPEC={
@@ -24,7 +24,7 @@ export class Vehicle{
     const wasAir=!this.gF&&!this.gR;for(let i=0;i<n;i++)this.step(h,c,powered);
     // horizontal collisions, hull approximated by two circles
     const f=this.fwd();for(const o of[s.a*.8,-s.b*.8]){const q={x:this.p.x+f.x*o,z:this.p.z+f.z*o},x0=q.x,z0=q.z;const a=collide(q,s.width,this.p.y+.25,this.p.y+1.2),b=collideTrees(q,s.width*.7),k=a||b;if(k){this.p.x+=q.x-x0;this.p.z+=q.z-z0;const vn=-(this.v*(f.x*k.nx+f.z*k.nz));if(vn>0){this.ev.push(['hit',vn]);const g=Math.max(0,1-vn*.09);this.v*=(1-Math.abs(f.x*k.nx+f.z*k.nz)*1.15)*g;this.vs*=.3;const cr=f.x*k.nz-f.z*k.nx;this.yaw+=clamp(cr*-.02*vn,-.1,.1);this.w-=vn*.12}}}
-    const lim=W.half-14;if(Math.abs(this.p.x)>lim||Math.abs(this.p.z)>lim){this.p.x=clamp(this.p.x,-lim,lim);this.p.z=clamp(this.p.z,-lim,lim);this.v*=.9;this.ev.push(['edge',0])}
+    if(!inMap(this.p.x,this.p.z,14)){keep(this.p,14);this.v*=.9;this.ev.push(['edge',0])}
     const air=!this.gF&&!this.gR;if(air)this.airT+=dt;else{if(wasAir&&this.airT>.35)this.ev.push(['land',this.airT]);this.airT=0}
     this.wheelie=!this.gF&&this.gR&&this.v>2?this.wheelie+dt:0;this.odo+=Math.abs(this.v)*dt;
     if(c.throttle>.05&&powered)this.fuel=Math.max(0,this.fuel-dt*c.throttle*(this.kind==='beta'?.0011:.0016/(s.range||1)));
@@ -65,4 +65,7 @@ export class Vehicle{
     if(this.kind==='beta'){const S=inv('seatPos'),st=this.stand;const hip=new V3(ln*.05,lerp(S.y+.085,S.y+.27-c*.7,st),lerp(S.z+.02,S.z+.02,st)-lb*.22-this.thr*.02);P.ride({hip,lean:lerp(.24,.46,st)+clamp(this.v/110,0,.14)-lb*.14,roll:-ln*.38,handL:gL.add(WRIST),handR:gR.add(WRIST),footL:fL.add(new V3(.0,A,-.035)),footR:fR.add(new V3(0,A,-.035)),kneeOut:.22,elbowUp:.35,headYaw:lookYaw*.6+this.steer*.5,headPitch:.02,toeOut:.08})}
     else{const y=fL.y;const hip=new V3(ln*.06,y+P.hipRest.y-.115-c*.75-Math.max(0,this.v/60),-.13-lb*.16+.02);P.ride({hip,lean:.08+clamp(this.v/90,0,.12)-lb*.12+c*.35,roll:-ln*.40,handL:gL.add(WRIST),handR:gR.add(WRIST),footL:fL.add(new V3(0,A,-.03)),footR:fR.add(new V3(0,A,-.03)),kneeOut:.3,elbowUp:-.35,headYaw:lookYaw*.6+this.steer*.5,headPitch:.03,toeOut:.35})}}
 }
-export async function loadVehicles(){const L=new GLTFLoader();await loadHelmet(L);const[a,b,c]=await Promise.all(['beta','scooter','car'].map(n=>L.loadAsync(`models/${n}.glb`)));return{beta:new Vehicle('beta',a),scooter:new Vehicle('scooter',b),car:c.scene}}
+const proto={};
+/** a friend's bike: same model without its own headlamp light, lamps glow on their own */
+export function remoteVehicle(k){const m=proto[k].clone(true);m.traverse(o=>{if(o.isMesh&&/^(headlight|tail)/.test(o.material.name))o.material=o.material.clone()});const v=new Vehicle(k,{scene:m});v.light.removeFromParent();return v}
+export async function loadVehicles(){const L=new GLTFLoader();await loadHelmet(L);const[a,b,c]=await Promise.all(['beta','scooter','car'].map(n=>L.loadAsync(`models/${n}.glb`)));proto.beta=a.scene.clone(true);proto.scooter=b.scene.clone(true);return{beta:new Vehicle('beta',a),scooter:new Vehicle('scooter',b),car:c.scene}}

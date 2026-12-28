@@ -1,5 +1,6 @@
 """Bakes real map data (Overture/OSM vectors + terrain tiles in /tmp/geo) into public/world.
-usage: bake_world.py [zas|pov]   zas = Zaskalie, pov = Povazska Bystrica with Povazska Tepla"""
+One map: Zaskalie in the east, the gorge, Povazska Tepla and Povazska Bystrica in the west.
+Origin is Zaskalie, x east, z south, metres. West of TX is the town zone."""
 import json,math,gzip,sys
 import numpy as np
 from PIL import Image,ImageDraw
@@ -7,14 +8,12 @@ from scipy.ndimage import map_coordinates,gaussian_filter,distance_transform_edt
 from scipy.spatial import cKDTree
 from shapely.geometry import shape,Polygon,LineString,Point,box
 from shapely.ops import unary_union
-POV=len(sys.argv)>1 and sys.argv[1]=='pov'
-G='/tmp/geo/pov/' if POV else '/tmp/geo/';OUT='public/world/pov/' if POV else 'public/world/'
-SIZE=4032. if POV else 3072.;HALF=SIZE/2;N=int(SIZE)//2+1;STEP=SIZE/(N-1);M=2688 if POV else 2048
-CX,CZ=(-4538.,748.) if POV else (0.,0.)   # map centre, metres from Zaskalie
+G='/tmp/geo/';OUT='public/world/'
+X0,Z0,SX,SZ=-6528.,-1536.,8064.,4320.;STEP=2.;NX,NZ=int(SX/STEP)+1,int(SZ/STEP)+1;MW,MH=5376,2880;PX=SX/MW;TX=-2500.
 LON0,LAT0=18.5140,49.1360;KX=111320*math.cos(math.radians(LAT0))*1.0015;KY=111210.
 rng=np.random.default_rng(7)
-def ll(lon,lat):return (lon-LON0)*KX-CX,-(lat-LAT0)*KY-CZ
-def inv(x,z):return LON0+(np.asarray(x)+CX)/KX,LAT0-(np.asarray(z)+CZ)/KY
+def ll(lon,lat):return (lon-LON0)*KX,-(lat-LAT0)*KY
+def inv(x,z):return LON0+np.asarray(x)/KX,LAT0-np.asarray(z)/KY
 def tr(g):
   t,c=g['type'],g['coordinates']
   f=lambda r:[ll(*q[:2]) for q in r]
@@ -23,20 +22,30 @@ def tr(g):
   if t=='Polygon':return Polygon(f(c[0]),[f(r) for r in c[1:]]).buffer(0)
   if t=='MultiPolygon':return unary_union([Polygon(f(p[0]),[f(r) for r in p[1:]]).buffer(0) for p in c])
   return shape({'type':t,'coordinates':[f(r) for r in c]})
-L=lambda n:[(tr(r['geom']),r['p']) for r in json.load(open(G+n+'.json'))]
-B=box(-HALF,-HALF,HALF,HALF)
+_c={}
+def L(n):
+  # three downloads that overlap: keep every feature once
+  if n not in _c:
+    o=[];seen=set()
+    for d in('','pov/','ext/'):
+      for f in json.load(open(G+d+n+'.json')):
+        k=json.dumps(f['geom'])
+        if k not in seen:seen.add(k);o.append((tr(f['geom']),f['p']))
+    _c[n]=o
+  return _c[n]
+B=box(X0,Z0,X0+SX,Z0+SZ)
 # ---------- height
-H0=np.load(G+'h.npy').astype(float)
-ax=np.linspace(-HALF,HALF,N)
+H0=np.load(G+'all/h.npy').astype(float)
+axx=np.linspace(X0,X0+SX,NX);axz=np.linspace(Z0,Z0+SZ,NZ)
 def tilepx(lon,lat,z,x0,y0):
   n=2**z;return((lon+180)/360*n-x0)*256,((1-np.arcsinh(np.tan(np.radians(lat)))/math.pi)/2*n-y0)*256
-X,Z=np.meshgrid(ax,ax)
-lon,lat=inv(X,Z);TX,TY=(18061,11231) if POV else (18067,11231);px,py=tilepx(lon,lat,15,TX,TY)
+X,Z=np.meshgrid(axx,axz)
+lon,lat=inv(X,Z);px,py=tilepx(lon,lat,15,18061,11231)
 H=map_coordinates(gaussian_filter(H0,3.0),[py-.5,px-.5],order=3,mode='nearest')
 BASE=float(np.floor(H.min()))-20
 def lines(g):
   return [l for l in (g.geoms if hasattr(g,'geoms') else [g]) if l.geom_type=='LineString' and l.length>1]
-def smp(F,x,z):return map_coordinates(F,[(np.asarray(z)+HALF)/STEP,(np.asarray(x)+HALF)/STEP],order=1,mode='nearest')
+def smp(F,x,z):return map_coordinates(F,[(np.asarray(z)-Z0)/STEP,(np.asarray(x)-X0)/STEP],order=1,mode='nearest')
 W={'primary':7.4,'primary_link':5.5,'trunk':7.4,'trunk_link':5.5,'secondary_link':5.,'tertiary_link':5.,'living_street':4.2,'pedestrian':4.5,'cycleway':2.2,'tertiary':5.6,'secondary':6.5,'unclassified':4.5,'residential':4.0,'service':3.2,'track':2.7,'path':1.1,'footway':1.4,'steps':1.4,'unknown':2.5}
 roads=[]
 for g,p in L('segment'):
@@ -48,14 +57,11 @@ for g,p in L('segment'):
     paved=c in('tertiary','secondary','unclassified','residential','primary','primary_link','trunk','trunk_link','secondary_link','tertiary_link','living_street','pedestrian','cycleway') or (c=='service')
     roads.append(dict(c=c,l=l,w=W[c],paved=paved,name=(p.get('names')or{}).get('primary')))
 # ---------- game additions: home (fictional plot) and school (fictional) are placed on open land
-waters=[l for g,p in L('water') if p.get('class') in('stream','canal') and not(POV and p.get('class')=='canal') for l in lines(g.intersection(B.buffer(30)))]
-lakes=[g.intersection(B.buffer(20)) for g,p in L('water') if g.geom_type.endswith('Polygon') and g.area>600 and g.intersects(B)] if POV else []
+waters=[l for g,p in L('water') if p.get('class') in('stream','canal') and not(g.centroid.x<TX and p.get('class')=='canal') for l in lines(g.intersection(B.buffer(30)))]
+lakes=[g.intersection(B.buffer(20)) for g,p in L('water') if g.geom_type.endswith('Polygon') and g.area>600 and g.intersects(B) and g.centroid.x<TX]
 bld=[(g,p) for g,p in L('building') if g.within(B.buffer(-20)) and g.area>9]
 gorge_main=[r for r in roads if r['c']=='tertiary']
-def inpx(a,b):return ll(18.495+0,0)
-def pxxy(a,b):
-  n=2**15;lo=(a/256+18067)/n*360-180;la=math.degrees(math.atan(math.sinh(math.pi*(1-2*(b/256+11231)/n))));return ll(lo,la)
-SITES=json.load(open('tools/sites_pov.json' if POV else 'tools/sites.json'))
+SITES=json.load(open('tools/sites.json'))
 # extra roads for sites
 for s in SITES['drives']:roads.append(dict(c='service',l=LineString(s['pts']),w=s['w'],paved=True,name=None))
 for s in SITES.get('trails',[]):roads.append(dict(c='path',l=LineString(s['pts']),w=1.6,paved=False,name=s.get('name')))
@@ -82,21 +88,17 @@ order={'primary':0,'trunk':0,'primary_link':1,'trunk_link':1,'secondary_link':1,
 land=L('land')
 rockpoly=[g for g,p in land if p.get('class') in('bare_rock','scree','rock') and g.geom_type.endswith('Polygon')]
 cliffs=[l for g,p in land if p.get('class')=='cliff' for l in (lines(g) if not g.geom_type.endswith('Polygon') else [])]
-def raster(gs,n,fill=1,w=None,sup=1):
-  im=Image.new('L',(n*sup,n*sup));d=ImageDraw.Draw(im);k=(n*sup)/SIZE
+NN=(NX,NZ);MM=(MW,MH)
+def raster(gs,n,fill=1,w=None):
+  im=Image.new('L',n);d=ImageDraw.Draw(im);k=n[0]/SX
   for g in gs:
     for q in (g.geoms if hasattr(g,'geoms') else [g]):
       if q.is_empty:continue
       if q.geom_type=='Polygon':
-        d.polygon([((x+HALF)*k,(z+HALF)*k) for x,z in q.exterior.coords],fill=fill)
-        for i in q.interiors:d.polygon([((x+HALF)*k,(z+HALF)*k) for x,z in i.coords],fill=0)
-      elif q.geom_type=='LineString':d.line([((x+HALF)*k,(z+HALF)*k) for x,z in q.coords],fill=fill,width=int(w or 1))
+        d.polygon([((x-X0)*k,(z-Z0)*k) for x,z in q.exterior.coords],fill=fill)
+        for i in q.interiors:d.polygon([((x-X0)*k,(z-Z0)*k) for x,z in i.coords],fill=0)
+      elif q.geom_type=='LineString':d.line([((x-X0)*k,(z-Z0)*k) for x,z in q.coords],fill=fill,width=int(w or 1))
   return np.asarray(im)
-def dist_to(ls,n,maxd=60):  # accurate distance field to polylines via kd-tree (n x n cell-centre grid)
-  pts=np.concatenate([dens(l,.75)[0] for l in ls]);t=cKDTree(pts)
-  a=(np.arange(n)+.5)*SIZE/n-HALF;x,z=np.meshgrid(a,a)
-  d,i=t.query(np.c_[x.ravel(),z.ravel()],distance_upper_bound=maxd,workers=-1);d[~np.isfinite(d)]=maxd
-  return d.reshape(n,n)
 # gorge walls -------------------------------------------------
 tert=[r['l'] for r in roads if r['c'] in('tertiary','secondary')]
 pts=np.concatenate([dens(l,1.)[0] for l in tert]);tree=cKDTree(pts)
@@ -105,10 +107,10 @@ ok=np.isfinite(dr);roadh=np.full(X.size,0.);
 Hs=gaussian_filter(H,6);ph=smp(Hs,pts[:,0],pts[:,1]);roadh[ok]=ph[ir[ok]]
 dr=np.where(ok,dr,90).reshape(X.shape);roadh=roadh.reshape(X.shape)
 def noise(scale,seed,oct=4):
-  r=np.random.default_rng(seed);o=np.zeros((N,N));a=1;
+  r=np.random.default_rng(seed);o=np.zeros((NZ,NX));a=1
   for k in range(oct):
-    m=max(4,int(SIZE/scale*2**k));g=r.normal(size=(min(m,N)+3,)*2)
-    o+=a*map_coordinates(g,[np.linspace(1,g.shape[0]-2,N)[:,None].repeat(N,1),np.linspace(1,g.shape[1]-2,N)[None].repeat(N,0)],order=3);a*=.5
+    m=[max(4,int(q/scale*2**k)) for q in(SZ,SX)];g=r.normal(size=(min(m[0],NZ)+3,min(m[1],NX)+3))
+    o+=a*map_coordinates(g,np.meshgrid(np.linspace(1,g.shape[0]-2,NZ),np.linspace(1,g.shape[1]-2,NX),indexing='ij'),order=3);a*=.5
   return o
 n1=noise(40,1);n2=noise(12,2,3)
 gmask=np.zeros_like(H)
@@ -122,9 +124,9 @@ Hwall=H+gmask*wall*fall*(1+.28*n1+.10*n2)
 H=np.where(gmask>0,np.maximum(H,Hwall),H)
 rockm=np.clip(gmask/18,0,1)*np.clip((dr-7)/4,0,1)*np.clip((62-dr)/18,0,1)
 # natural detail
-rp=gaussian_filter(raster(rockpoly,N).astype(float),2)
+rp=gaussian_filter(raster(rockpoly,NN).astype(float),2)
 if cliffs:
-  cl=raster(cliffs,N,w=5).astype(float);rp=np.maximum(rp,gaussian_filter(cl,2.2)*1.2)
+  cl=raster(cliffs,NN,w=5).astype(float);rp=np.maximum(rp,gaussian_filter(cl,2.2)*1.2)
 rockm=np.maximum(rockm,rp.clip(0,1))
 H+=rockm*(n2*1.3+n1*1.0)*np.clip((dr-7)/6,0,1)+n1*.35*np.clip((dr-6)/10,0,1)
 # streams --------------------------------------------------
@@ -143,7 +145,7 @@ for g in lakes:
     if q.geom_type!='Polygon' or q.area<400:continue
     c=np.array(q.exterior.coords);LK.append(q)
 if LK:
-  lm=raster(LK,N,sup=1)>0;di=distance_transform_edt(lm)*STEP;do=distance_transform_edt(~lm)*STEP
+  lm=raster(LK,NN)>0;di=distance_transform_edt(lm)*STEP;do=distance_transform_edt(~lm)*STEP
   # water height: local minimum of the banks, heavily smoothed along the river
   from scipy.ndimage import minimum_filter
   lv=minimum_filter(gaussian_filter(H,2),25);nn=distance_transform_edt(~lm,return_distances=False,return_indices=True)
@@ -182,11 +184,10 @@ OUTB=[]
 allpads=[(g,None) for g,p in bld]+[(p,n) for p,n in pads]
 padh={}
 Hc=H.copy()
-lab=np.zeros((N,N),int)
 for k,(g,nm) in enumerate(allpads):
   a,b,c,d=g.bounds;r={'school':14,'home':7}.get(nm,3.2)
-  i0,i1=int((a-r+HALF)/STEP),int((c+r+HALF)/STEP)+2;j0,j1=int((b-r+HALF)/STEP),int((d+r+HALF)/STEP)+2
-  xs,zs=ax[i0:i1],ax[j0:j1];import shapely
+  i0,i1=int((a-r-X0)/STEP),int((c+r-X0)/STEP)+2;j0,j1=int((b-r-Z0)/STEP),int((d+r-Z0)/STEP)+2
+  xs,zs=axx[i0:i1],axz[j0:j1];import shapely
   XX,ZZ=np.meshgrid(xs,zs);ds=shapely.distance(g,shapely.points(XX,ZZ))
   ins=ds<=1.5
   y=float(np.median(Hc[j0:j1,i0:i1][ins])) if ins.any() else float(smp(Hc,*g.centroid.coords[0]))
@@ -196,31 +197,32 @@ for k,(g,nm) in enumerate(allpads):
 # ---------- masks (2048)
 print('masks')
 def sdf(rs,maxd=9.):
-  if not rs:return np.full((M,M),maxd)
-  a=(np.arange(M)+.5)*SIZE/M-HALF;x,z=np.meshgrid(a,a);q=np.c_[x.ravel(),z.ravel()];out=np.full(M*M,99.)
+  if not rs:return np.full((MH,MW),maxd)
+  x,z=np.meshgrid(X0+(np.arange(MW)+.5)*PX,Z0+(np.arange(MH)+.5)*PX);q=np.c_[x.ravel(),z.ravel()];out=np.full(MW*MH,99.)
   for w in sorted({r['w'] for r in rs}):
     P=np.concatenate([dens(r['l'],.6)[0] for r in rs if r['w']==w]);d,_=cKDTree(P).query(q,distance_upper_bound=16,workers=-1);out=np.minimum(out,np.where(np.isfinite(d),d,99)-w/2)
-  return out.reshape(M,M)
+  return out.reshape(MH,MW)
 enc=lambda d:np.clip(128+d*14,0,255).astype('u1')   # +-9 m
 pav=sdf([r for r in roads if r['paved']]);trk=sdf([r for r in roads if r['c']=='track']);pth=sdf([r for r in roads if not r['paved'] and r['c']!='track'])
 wat=sdf([dict(l=l,w=2.6) for l in waters])
 if LK:
-  m=raster(LK,M);wat=np.minimum(wat,(distance_transform_edt(m==0)-distance_transform_edt(m))*SIZE/M)
+  m=raster(LK,MM);wat=np.minimum(wat,(distance_transform_edt(m==0)-distance_transform_edt(m))*PX)
 hardpads=[p for p,n in pads if n in SITES['paved_pads']]
-if POV:
-  hardpads+=[g.buffer(0) for g,p in L('infrastructure') if p.get('class')=='parking' and g.geom_type.endswith('Polygon') and g.intersects(B)]+[g for g,p in L('land_use') if p.get('class')=='pedestrian' and g.geom_type.endswith('Polygon') and g.intersects(B)]
+if 1:
+  hardpads+=[g.buffer(0) for g,p in L('infrastructure') if p.get('class')=='parking' and g.geom_type.endswith('Polygon') and g.intersects(B) and g.centroid.x<TX]+[g for g,p in L('land_use') if p.get('class')=='pedestrian' and g.geom_type.endswith('Polygon') and g.intersects(B) and g.centroid.x<TX]
   hardpads=[g.difference(unary_union([b.buffer(.3) for b,_ in bld if b.intersects(g)])) for g in hardpads]
 if hardpads:
-  m=raster(hardpads,M);sd=(distance_transform_edt(m==0)-distance_transform_edt(m))*SIZE/M;pav=np.minimum(pav,sd)
+  m=raster(hardpads,MM);sd=(distance_transform_edt(m==0)-distance_transform_edt(m))*PX;pav=np.minimum(pav,sd)
 forest=[g for g,p in land if p.get('subtype')=='forest'];scrub=[g for g,p in land if p.get('class')=='scrub']
-FR=raster(forest,M).astype(float)
+FR=raster(forest,MM).astype(float)
 ld=[(g,p) for g,p in L('land_use')]
-farm=raster([g for g,p in ld if p.get('class')=='farmland'],M).astype(float);yard=raster([g for g,p in ld if p.get('class') in('residential','farmyard')],M).astype(float)
-bm=raster([g for g,n in allpads if n!='school'],M);bd=distance_transform_edt(bm==0)*SIZE/M
+farm=raster([g for g,p in ld if p.get('class')=='farmland'],MM).astype(float);yard=raster([g for g,p in ld if p.get('class') in('residential','farmyard')],MM).astype(float)
+bm=raster([g for g,n in allpads if n!='school'],MM);bd=distance_transform_edt(bm==0)*PX
 yard=np.maximum(yard,(bd<14)*1.)
 FR*=(bd>7)
-rk=zoom(rockm,M/N,order=1)[:M,:M]
-hz=zoom(H,M/N,order=1)[:M,:M];gy,gx_=np.gradient(gaussian_filter(hz,1),SIZE/M);slope=np.hypot(gx_,gy)
+fit=lambda F:np.asarray(Image.fromarray(F.astype('f4')).resize(MM,Image.BILINEAR))
+rk=fit(rockm)
+hz=fit(H);gy,gx_=np.gradient(gaussian_filter(hz,1),PX);slope=np.hypot(gx_,gy)
 rk=np.maximum(rk*np.clip((slope-.35)/.5,0,1),np.clip((slope-1.05)/.35,0,1))
 sf=lambda a,s=1.2:(gaussian_filter(a.astype(float),s).clip(0,1)*255).astype('u1')
 Image.fromarray(np.dstack([enc(pav),enc(trk),enc(pth)])).save(OUT+'sdf.png')
@@ -234,25 +236,25 @@ hN=lambda x,z:float(smp(H,[x],[z])[0])
 # ---------- trees
 print('trees')
 f2=gaussian_filter(FR,1);trees=[]
-cell=6.4 if not POV else 7.4;TS=15 if POV else 20;gx1=np.arange(-HALF+4,HALF-4,cell);tx,tz=np.meshgrid(gx1,gx1);tx=tx+rng.uniform(-2.7,2.7,tx.shape);tz=tz+rng.uniform(-2.7,2.7,tz.shape);tx=tx.ravel().clip(-HALF+3,HALF-3);tz=tz.ravel().clip(-HALF+3,HALF-3)
-I=((tz+HALF)/SIZE*M).astype(int);J=((tx+HALF)/SIZE*M).astype(int)
+cell=6.4;TS=8;tx,tz=np.meshgrid(np.arange(X0+4,X0+SX-4,cell),np.arange(Z0+4,Z0+SZ-4,cell));tx=tx+rng.uniform(-2.7,2.7,tx.shape);tz=tz+rng.uniform(-2.7,2.7,tz.shape);tx=tx.ravel().clip(X0+3,X0+SX-3);tz=tz.ravel().clip(Z0+3,Z0+SZ-3)
+I=((tz-Z0)/PX).astype(int);J=((tx-X0)/PX).astype(int)
 allr=np.minimum(np.minimum(pav,trk+.4),pth+.9)
-pr=f2[I,J]*np.where(rk[I,J]>.35,.10,1)
+pr=f2[I,J]*np.where(rk[I,J]>.35,.10,1)*np.where(tx<TX,.75,1)
 keep=(rng.random(tx.size)<pr)&(allr[I,J]>1.9)&(wat[I,J]>.6)&(bd[I,J]>5)
-con=noise(260,11,2);ci=(I*N//M,J*N//M);alt=H[ci];conif=con[ci]+ (alt-520)/160
+con=noise(260,11,2);ci=(np.round((tz-Z0)/STEP).astype(int),np.round((tx-X0)/STEP).astype(int));alt=H[ci];conif=con[ci]+ (alt-520)/160
 kind=np.where(conif+rng.normal(0,.45,tx.size)>.35,1,0)   # 1 spruce, 0 broadleaf (beech)
 kind=np.where((kind==0)&(rng.random(tx.size)<.10),2,kind)     # 2 birch-like
 for a in np.nonzero(keep)[0]:trees.append((tx[a],tz[a],kind[a],rng.uniform(.75,1.3)))
 nf=len(trees)
 # hedgerow / orchard / streamside / scrub trees outside forest
 op=(FR[I,J]<.5)&(allr[I,J]>2.0)&(bd[I,J]>4.5)&(farm[I,J]<.5)
-sc=raster(scrub,M)[I,J]
+sc=raster(scrub,MM)[I,J]
 pp=np.where(sc>0,.35,0)+np.where((wat[I,J]>.8)&(wat[I,J]<5),.38,0)+np.where((yard[I,J]>.5),.10,0)+.0035
 for a in np.nonzero(op&(rng.random(tx.size)<pp))[0]:
   y=yard[I[a],J[a]]>.5;k=3 if y or rng.random()<.5 else int(rng.choice([0,2,4]));trees.append((tx[a],tz[a],k,rng.uniform(.6,1.1) if k!=4 else rng.uniform(.7,1.2)))
 print('trees',nf,len(trees))
 T=np.array(trees);T=T[~shapely.contains_xy(clear.buffer(2),T[:,0],T[:,1])]
-tb=np.zeros(len(T),dtype=[('x','<i2'),('z','<i2'),('k','u1'),('s','u1')]);tb['x']=np.round(T[:,0]*TS);tb['z']=np.round(T[:,1]*TS);tb['k']=T[:,2];tb['s']=T[:,3]*100
+tb=np.zeros(len(T),dtype=[('x','<i2'),('z','<i2'),('k','u1'),('s','u1')]);tb['x']=np.round((T[:,0]-X0-SX/2)*TS);tb['z']=np.round((T[:,1]-Z0-SZ/2)*TS);tb['k']=T[:,2];tb['s']=T[:,3]*100
 open(OUT+'trees.bin','wb').write(gzip.compress(tb.tobytes(),9))
 # ---------- buildings
 MRR=[]
@@ -281,7 +283,7 @@ rd=[dict(c=r['c'],w=r['w'],p=1 if r['paved'] else 0,pts=[[round(a,1),round(b,1)]
 ws=[]
 for p,y in zip(wp,wh):ws.append(dict(pts=[[round(a,1),round(hN(a,b)-BASE+.38,2),round(b,1)] for a,b in p[::2]]))
 ex={}
-if POV:
+if 1:
   # motorway viaduct, railway, pitches, lakes
   br=[]
   for g,p in L('segment'):
@@ -305,24 +307,24 @@ if POV:
   for q in LK:
     q=q.simplify(1.2)
     if q.geom_type!='Polygon':continue
-    c=np.array(q.exterior.coords);j=((c+HALF)/STEP).round().astype(int).clip(0,N-1);lk.append(dict(o=[[round(a,1),round(float(LV[jj[1],jj[0]])-BASE,2),round(b_,1)] for (a,b_),jj in zip(c,j)],h=[[[round(a,1),round(b_,1)] for a,b_ in i.coords] for i in q.interiors if Polygon(i).area>60]))
+    c=np.array(q.exterior.coords);j=((c-[X0,Z0])/STEP).round().astype(int).clip(0,[NX-1,NZ-1]);lk.append(dict(o=[[round(a,1),round(float(LV[jj[1],jj[0]])-BASE,2),round(b_,1)] for (a,b_),jj in zip(c,j)],h=[[[round(a,1),round(b_,1)] for a,b_ in i.coords] for i in q.interiors if Polygon(i).area>60]))
   pl=[]
   for g,p in L('place'):
     if g.geom_type=='Point' and B.contains(g) and (p.get('confidence') or 0)>.6 and p.get('names'):pl.append([p['names']['primary'],round(g.x,1),round(g.y,1)])
   ex=dict(motorway=br,rail=rail,pitch=pit,square=sq,parking=par,lakes=lk,places=pl,ts=TS)
 fe=[g for g,p in ld if p.get('class') in('residential','cemetery')]
-json.dump(dict(size=SIZE,n=N,base=BASE,buildings=MRR,roads=rd,water=ws,infra=inf,cem=[[ [round(a,1),round(b,1)] for a,b in g.exterior.coords] for g,p in ld if p.get('class')=='cemetery' and g.geom_type=='Polygon' and B.contains(g)],pads=[dict(name=n,y=round(padh[len(bld)+i]-BASE,2),r=SITES['pads'][i]['r']) for i,(p,n) in enumerate(pads)],sites=SITES,**ex),open(OUT+'world.json','w'),separators=(',',':'),ensure_ascii=False)
+json.dump(dict(x0=X0,z0=Z0,sx=SX,sz=SZ,nx=NX,nz=NZ,step=STEP,tx=TX,base=BASE,buildings=MRR,roads=rd,water=ws,infra=inf,cem=[[ [round(a,1),round(b,1)] for a,b in g.exterior.coords] for g,p in ld if p.get('class')=='cemetery' and g.geom_type=='Polygon' and B.contains(g)],pads=[dict(name=n,y=round(padh[len(bld)+i]-BASE,2),r=SITES['pads'][i]['r']) for i,(p,n) in enumerate(pads)],sites=SITES,**ex),open(OUT+'world.json','w'),separators=(',',':'),ensure_ascii=False)
 # ---------- horizon 24 km
 S=Image.new('RGB',(6*256,7*256))
 for x in range(6):
   for y in range(7):S.paste(Image.open('/tmp/geo/'+f'dem12/{2256+x}_{1401+y}.png').convert('RGB'),(x*256,y*256))
 a=np.asarray(S).astype(float);h12=a[...,0]*256+a[...,1]+a[...,2]/256-32768
-K=129;R=12000;b=np.linspace(-R,R,K);XX,ZZ=np.meshgrid(b,b);lo,la=inv(XX,ZZ);u,v=tilepx(lo,la,12,2256,1401)
+K=161;R=14000;b=np.linspace(-R,R,K);XX,ZZ=np.meshgrid(b+X0+SX/2,b+Z0+SZ/2);lo,la=inv(XX,ZZ);u,v=tilepx(lo,la,12,2256,1401)
 hh=map_coordinates(gaussian_filter(h12,2),[v,u],order=1,mode='nearest');print('far',hh.min(),hh.max(),u.min(),u.max(),v.min(),v.max())
 open(OUT+'far.bin','wb').write(gzip.compress(np.round((hh-BASE)*10).astype('<i2').tobytes(),9))
 # preview
 sh=np.clip(140+(gx_+gy)*-90,0,255);im=np.dstack([sh*.8+ (rk*80),sh*.9+FR*0,sh*.6]).clip(0,255);im[pav<0]=(60,60,60);im[(trk<0)]=(170,130,80);im[wat<0]=(40,90,220);im[bm>0]=(230,40,40);im[FR>.5]=im[FR>.5]*[.5,.75,.5]
 im=Image.fromarray(im.astype('u1'));dr_=ImageDraw.Draw(im)
-for g,n in pads:dr_.polygon([((x+HALF)*M/SIZE,(z+HALF)*M/SIZE) for x,z in g.exterior.coords],outline=(255,255,0))
+for g,n in pads:dr_.polygon([((x-X0)/PX,(z-Z0)/PX) for x,z in g.exterior.coords],outline=(255,255,0))
 im.save('/tmp/ref/bake.png');np.save('/tmp/geo/H.npy',H)
 print('range',H.min(),H.max(),'BASE',BASE)
