@@ -1,7 +1,7 @@
 // Paved roads as their own fine mesh: smooth profiles, crisp edges, markings, posts and guard rails.
 // The 2 m terrain is lowered a little underneath, and height() reads the same triangles that are drawn.
 import * as THREE from 'three';
-import {W,Q,MAIN,inMap,inTown,cull,tex,clamp,lerp,sstep,baseHeight,setPatch,setPaved,paved,waterD,addBox,rng} from './core.js';
+import {W,Q,MAIN,inMap,inTown,cull,tex,clamp,lerp,sstep,baseHeight,pavedMap,setPatch,setPaved,paved,waterD,addBox,rng} from './core.js';
 import {fogUniforms} from './env.js';
 import {TU} from './terrain.js';
 // the town has eight times the road length, so its grid is coarser; the shader keeps the edges crisp
@@ -37,23 +37,25 @@ export function shapeRoads(){
   R.roads=roads;
   /** distance to the paved edge with rounded corners where roads join */
   const edge=(x,z)=>{let e=99;for(const h of hits){const d=h.d-roads[h.r].w/2;const k=1.7,f=Math.max(0,k*2-Math.abs(e-d));e=e>90?d:Math.min(e,d)-f*f/(k*8)}return e};
+  /** a strip of kerb or gravel squeezed between a road and a paved yard is paved over */
+  const gap=(x,z,e)=>{if(e<-.3||e>1.6)return false;let o=null;for(const h of hits)if(!o||h.d-roads[h.r].w/2<o.d-roads[o.r].w/2)o=h;const q=roads[o.r],a=q.p[o.k],b=q.p[o.k+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])*o.side,s=2-e,X=x-(b[1]-a[1])/l*s,Z=z+(b[0]-a[0])/l*s;return pavedMap(X,Z)<-.6};
   const farOff=(x,z)=>W.sdf[(clamp((z-W.z0)/W.px|0,0,W.mh-1)*W.mw+clamp((x-W.x0)/W.px|0,0,W.mw-1))*4]===255;
   // lower + smooth the terrain under and beside the roads
-  const n=W.nx,old=W.h.slice();for(let j=0;j<W.nz;j++)for(let i=0;i<n;i++){const x=i*W.step+W.x0,z=j*W.step+W.z0;if(farOff(x,z))continue;const g=paved(x,z);if(g>8.8)continue;query(x,z,1e9,13);if(!hits.length)continue;const e=edge(x,z);if(e>7)continue;const y=surf(x,z)-.13;const t=sstep(1.6,6.5,e);W.h[j*n+i]=lerp(y,old[j*n+i]+(e<1.6?0:0),t)}
+  const n=W.nx,old=W.h.slice();for(let j=0;j<W.nz;j++)for(let i=0;i<n;i++){const x=i*W.step+W.x0,z=j*W.step+W.z0;if(farOff(x,z))continue;const g=paved(x,z);if(g>8.8)continue;query(x,z,1e9,13);if(!hits.length)continue;const e=edge(x,z);if(e>7)continue;const y=surf(x,z)-.13;const t=sstep(inTown(x)?2.4:1.6,6.5,e);W.h[j*n+i]=lerp(y,old[j*n+i]+(e<1.6?0:0),t)}
   // fine mesh chunks
   const ncx=W.sx/CH,ncz=W.sz/CH,chunks=[];
-  for(let cj=0;cj<ncz;cj++)for(let ci=0;ci<ncx;ci++){const x0=ci*CH+W.x0,z0=cj*CH+W.z0,CELL=cellAt(x0),K=Math.round(CH/CELL),P=K+1;let any=false;for(let a=0;a<=12&&!any;a++)for(let b=0;b<=12;b++)if(paved(x0+a*8,z0+b*8)<6.5){any=true;break}if(!any)continue;
+  for(let cj=0;cj<ncz;cj++)for(let ci=0;ci<ncx;ci++){const x0=ci*CH+W.x0,z0=cj*CH+W.z0,CELL=cellAt(x0),TW=inTown(x0),S0=TW?.95:.25,S1=TW?2.2:REACH,K=Math.round(CH/CELL),P=K+1;let any=false;for(let a=0;a<=12&&!any;a++)for(let b=0;b<=12;b++)if(paved(x0+a*8,z0+b*8)<6.5){any=true;break}if(!any)continue;
     const E=new Float32Array(P*P).fill(9),Yy=new Float32Array(P*P),A=new Float32Array(P*P*4);let cnt=0;
-    for(let j=0;j<P;j++)for(let i=0;i<P;i++){const x=x0+i*CELL,z=z0+j*CELL,k=j*P+i;if(farOff(x,z))continue;const g=paved(x,z);if(g>3.2)continue;query(x,z,1e9,13);let e=hits.length?edge(x,z):9;const pad=g<e-.7;if(pad)e=g;if(e>REACH+CELL*1.5)continue;
+    for(let j=0;j<P;j++)for(let i=0;i<P;i++){const x=x0+i*CELL,z=z0+j*CELL,k=j*P+i;if(farOff(x,z))continue;const g=paved(x,z);if(g>(TW?4.6:3.2))continue;query(x,z,1e9,13);let e=hits.length?edge(x,z):9;const pad=g<e-.7;if(pad)e=g;if(hits.length&&gap(x,z,e))e=Math.min(e,-.6);if(e>S1+CELL*1.5)continue;
       let m=null,o=null,es=9;for(const h of hits){const q=roads[h.r];if(!o||h.d-q.w/2<o.d-roads[o.r].w/2)o=h;if(MAIN.has(q.c)&&(!m||h.d<m.d))m=h}for(const h of hits)if(h!==m)es=Math.min(es,h.d-roads[h.r].w/2);
       const T=baseHeight(x,z);let y=surf(x,z);if(pad)y=y===null?T+.035:lerp(y,T+.035,sstep(.2,3,hits.length?edge(x,z):9));
-      if(e>.25)y=lerp(y,Math.min(y,T)-.10,sstep(.25,REACH,e));
+      if(e>S0)y=lerp(y,Math.min(y,T)-.10,sstep(S0,S1,e));
       E[k]=e;Yy[k]=y;const h=m&&m.d<roads[m.r].w/2+2?m:o;let mk=0,s=0,lat=0;if(h){const q=roads[h.r];s=lerp(q.s[h.k],q.s[h.k+1],h.t);lat=h.side*h.d;if(h===m){const L=q.s[q.s.length-1];mk=sstep(4,14,Math.min(s,L-s))*sstep(.1,1.0,es)}}
       A.set([e,lat,s,mk],k*4);cnt++}
     if(cnt)chunks.push({x0,z0,ci,cj,CELL,K,E,Y:Yy,A})}
   const grid=new Map();for(const c of chunks)grid.set(c.cj*256+c.ci,c);
-  setPatch((x,z)=>{const u=(x-W.x0)/CH,v=(z-W.z0)/CH,ci=Math.floor(u),cj=Math.floor(v),c=grid.get(cj*256+ci);if(!c)return null;const{CELL,K}=c,P=K+1,a=(x-c.x0)/CELL,b=(z-c.z0)/CELL,i=Math.min(K-1,a|0),j=Math.min(K-1,b|0),k=j*P+i,f=a-i,g=b-j,E=c.E,Y=c.Y;if(E[k]>8||E[k+1]>8||E[k+P]>8||E[k+P+1]>8)return null;return f+g<1?Y[k]+(Y[k+1]-Y[k])*f+(Y[k+P]-Y[k])*g:Y[k+P+1]+(Y[k+P]-Y[k+P+1])*(1-f)+(Y[k+1]-Y[k+P+1])*(1-g)});
-  setPaved((x,z,img)=>{if(img>4.5)return img;query(x,z,1e9,13);if(!hits.length)return img;const e=edge(x,z);return img<e-.7?img:e});
+  setPatch((x,z)=>{const u=(x-W.x0)/CH,v=(z-W.z0)/CH,ci=Math.floor(u),cj=Math.floor(v),c=grid.get(cj*256+ci);if(!c)return null;const{CELL,K}=c,P=K+1,a=(x-c.x0)/CELL,b=(z-c.z0)/CELL,i=Math.min(K-1,a|0),j=Math.min(K-1,b|0),k=j*P+i,f=a-i,g=b-j,E=c.E,Y=c.Y;if(E[k]>8||E[k+1]>8||E[k+P]>8||E[k+P+1]>8)return null;const y=f+g<1?Y[k]+(Y[k+1]-Y[k])*f+(Y[k+P]-Y[k])*g:Y[k+P+1]+(Y[k+P]-Y[k+P+1])*(1-f)+(Y[k+1]-Y[k+P+1])*(1-g);return CELL>1&&Math.max(E[k],E[k+1],E[k+P],E[k+P+1])>1?Math.max(y,baseHeight(x,z)):y});
+  setPaved((x,z,img)=>{if(img>4.5)return img;query(x,z,1e9,13);if(!hits.length)return img;const e=edge(x,z);return img<e-.7?img:gap(x,z,e)?Math.min(e,-.6):e});
   R.chunks=chunks;R.query=(x,z,r=13)=>query(x,z,1e9,r);R.surf=surf;R.edge=(x,z)=>{query(x,z,1e9,13);return hits.length?edge(x,z):99};
 }
 

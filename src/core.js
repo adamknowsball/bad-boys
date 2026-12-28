@@ -34,6 +34,7 @@ export function baseHeight(x,z){const n=W.nx;let u=(x-W.x0)/W.step,v=(z-W.z0)/W.
 export function normal(x,z,o=new THREE.Vector3(),e=.8){return o.set(height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)).normalize()}
 function smp(d,c,x,z){const m=W.mw;let u=clamp((x-W.x0)/W.px-.5,0,m-1.001),v=clamp((z-W.z0)/W.px-.5,0,W.mh-1.001);const i=u|0,j=v|0,a=u-i,b=v-j,k=(j*m+i)*4+c,w=m*4;return lerp(lerp(d[k],d[k+4],a),lerp(d[k+w],d[k+w+4],a),b)}
 const dec=v=>(v-128)/14;
+export const pavedMap=(x,z)=>dec(smp(W.sdf,0,x,z));
 export const paved=(x,z)=>{const i=dec(smp(W.sdf,0,x,z));return pavedFn?pavedFn(x,z,i):i},track=(x,z)=>dec(smp(W.sdf,1,x,z)),path=(x,z)=>dec(smp(W.sdf,2,x,z)),waterD=(x,z)=>dec(smp(W.mask2,0,x,z));
 export const forest=(x,z)=>smp(W.mask,0,x,z)/255,rock=(x,z)=>smp(W.mask,1,x,z)/255,farm=(x,z)=>smp(W.mask,2,x,z)/255,yard=(x,z)=>smp(W.mask2,1,x,z)/255;
 const SURF={asphalt:{n:'asphalt',mu:1.05,rough:.004,drag:.012,dust:0},track:{n:'track',mu:.72,rough:.030,drag:.028,dust:1},path:{n:'path',mu:.68,rough:.034,drag:.032,dust:.7},grass:{n:'grass',mu:.62,rough:.026,drag:.050,dust:.25},forest:{n:'forest',mu:.60,rough:.045,drag:.055,dust:.5},rock:{n:'rock',mu:.8,rough:.06,drag:.03,dust:.3},water:{n:'water',mu:.5,rough:.05,drag:.16,dust:0},floor:{n:'floor',mu:.95,rough:0,drag:.012,dust:0}};

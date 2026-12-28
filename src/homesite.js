@@ -8,7 +8,14 @@ const toRect=(p,hw,hd,x,z)=>{const[u,v]=local(p,x,z);return Math.hypot(Math.max(
 const toLine=(L,x,z)=>{let d=1e9;for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i],dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);d=Math.min(d,Math.hypot(a[0]+dx*t-x,a[1]+dz*t-z))}return d};
 /** homes.json rows: [house x, house z] alone means that the house does not fit there */
 export const homes={L:[],at(key){return key&&this.L.find(h=>h[0]===key[0]&&h[1]===key[1]&&h.length>2)}};
-export async function loadHomes(){homes.L=await fetch('world/homes.json').then(r=>r.json())}
+/** the bike shop in town, on a free plot beside a side street near the centre */
+export const SHOP={x:-4721.5,z:1787,a:-2.984};
+export async function loadHomes(){homes.L=(await fetch('world/homes.json').then(r=>r.json())).map(h=>h.length>2&&Math.hypot(h[2]-SHOP.x,h[3]-SHOP.z)<34?h.slice(0,2):h)}
+/** levels the shop's plot and paves the yard between its front and the street */
+export function placeShop(){const p={...SHOP},at=(u,v)=>[p.x+u*Math.cos(p.a)-v*Math.sin(p.a),p.z+u*Math.sin(p.a)+v*Math.cos(p.a)],v=[];for(let u=-9;u<=9;u+=3)for(let w=-12;w<=6;w+=3)v.push(baseHeight(...at(u,w)));p.y=v.sort((a,b)=>a-b)[v.length>>1];
+  const n=W.nx,st=W.step;for(let j=Math.floor((p.z-28-W.z0)/st);j<=(p.z+28-W.z0)/st;j++)for(let i=Math.floor((p.x-28-W.x0)/st);i<=(p.x+28-W.x0)/st;i++){const x=i*st+W.x0,z=j*st+W.z0,[,w]=local(p,x,z),d=Math.max(0,toRect(p,9.5,6.5,...(w<0?at(local(p,x,z)[0],Math.min(0,w+5)):[x,z]))-1.2),q=j*n+i;W.h[q]+=(p.y-W.h[q])*(1-sstep(0,6,d))}
+  const px=W.px;for(let j=Math.floor((p.z-22-W.z0)/px);j<=(p.z+22-W.z0)/px;j++)for(let i=Math.floor((p.x-22-W.x0)/px);i<=(p.x+22-W.x0)/px;i++){const q=(j*W.mw+i)*4,[u,w]=local(p,(i+.5)*px+W.x0,(j+.5)*px+W.z0),a=Math.max(Math.abs(u)-9.5,Math.abs(w+10.2)-4.2);W.sdf[q]=Math.min(W.sdf[q],clamp(128+a*14,0,255));if(Math.abs(u)<10.7&&Math.abs(w)<7.7)W.mask2[q+2]=255;if(Math.abs(u)<13&&Math.abs(w+2)<13)W.mask[q]=0}
+  W.pads.push({name:'shop',r:[p.x,p.z,19,13,p.a],y:p.y});const old=W.noTree;W.noTree=(x,z)=>old(x,z)||Math.abs(x-p.x)<30&&Math.abs(z-p.z)<30&&(()=>{const[u,w]=local(p,x,z);return Math.abs(u)<12&&w>-15&&w<9})()}
 export function placeHome(key){const h=homes.at(key),p=h?{x:h[2],z:h[3],a:h[4],y:h[5],drive:h[6],w:3.4}:{...FIRST};W.house=h?key:null;
   const gone=h?new Set(h[7].map(i=>W.buildings[i])):new Set(W.buildings.filter(b=>toRect(p,HW+4,HD+4,b.x,b.z)<=0));
   if(p.y===undefined){const v=[];for(let u=-12;u<=12;u+=3)for(let w=-6;w<=6;w+=3)v.push(baseHeight(p.x+u*Math.cos(p.a)-w*Math.sin(p.a),p.z+u*Math.sin(p.a)+w*Math.cos(p.a)));p.y=v.sort((a,b)=>a-b)[v.length>>1]}

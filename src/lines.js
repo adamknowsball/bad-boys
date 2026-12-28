@@ -31,6 +31,7 @@ export const LINES={
   t_bread:['pekar','Chlieb je ešte teplý. Štyria zákazníci čakajú, tak švihaj.'],t_bread2:['pekar','Dobrá robota, chlapče. Na, tu máš peniaze.'],
   t_kauf:['vedu','Ľudia nechali vozíky po celom parkovisku. Prines ich späť ku vchodu.'],t_kauf2:['vedu','Všetky sú späť. Ďakujem, tu je výplata.'],
   t_wash:['umyv','Pozri na tú špinu! Zober si špongiu a poriadne ho vydrhni.'],t_wash2:['umyv','Lesklý ako nový! Zaslúžiš si každé euro.'],
+  bs_hi:['mech','Vitaj! Motorky sú vľavo, kolobežky vpravo. Čo ti namontujem?'],bs_fit:['mech','Hotovo. Ide ako raketa, tak opatrne.'],bs_col:['mech','Nový lak. Vyzerá to parádne!'],bs_poor:['mech','Na to ešte nemáš, kamarát. Najprv si zarob.'],
   t_moto:['mech','Prejdi všetky brány a hlavne mi nič nerozbi.'],t_moto2:['mech','Ide ako hodinky. Máš talent, chlapče.'],
   t_race:['matus','Môj čas neprekonáš. Stavíme sa?'],t_race2:['matus','To nie je možné! Dobre, vyhral si.'],
   t_kebab:['you','Tri kebaby, všetko, a veľa cesnaku.'],t_kebab2:['nina','Ty si zlatý! Umierali sme od hladu.'],

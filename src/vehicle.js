@@ -61,10 +61,12 @@ export class Vehicle{
   glow(on){if(on&&!this.gl){this.gl=new THREE.PointLight(0x2a6bff,5,5.5,1.6);this.gl.position.set(0,.10,0);const m=new THREE.Mesh(new THREE.BoxGeometry(.62,.012,.13),new THREE.MeshStandardMaterial({color:0x0a1a40,emissive:0x2a6bff,emissiveIntensity:5}));m.position.set(0,.135,0);this.root.add(this.gl,m)}}
   lights(on){this.light.intensity=on?210*(this.s.led||1):0;if(this.hl)this.hl.emissiveIntensity=on?7:.25}
   point(name,o=new THREE.Vector3()){return this.n[name].getWorldPosition(o)}
+  /** turn everything to its place for a still copy of the model */
+  still(){this.rider=false;this.fallen=0;this.visual(0);return this}
   /** pose the rider, whose root is parented to our root (rotated so +z faces +x) */
   poseRider(P,dt,lookYaw=0){const inv=(nm)=>{const q=this.point(nm);this.root.updateWorldMatrix(true,true);return P.root.worldToLocal(q)};this.root.updateWorldMatrix(true,true);const gL=inv('gripL'),gR=inv('gripR'),fL=inv('footL'),fR=inv('footR'),A=.075;const air=!this.gF&&!this.gR,V3=THREE.Vector3;this.stand=damp(this.stand||0,(this.kind==='scooter')?1:(air||this.surf.rough>.028&&this.v>9||this.wheelie>.2)?1:0,3.5,dt);this.sq=damp(this.sq||0,clamp((this.cF+this.cR)*(this.kind==='beta'?1.1:3.2),-.12,.28),16,dt);const c=this.sq,lb=this.lb||0,ln=this.lean;
     if(this.kind==='beta'){const S=inv('seatPos'),st=this.stand;const hip=new V3(ln*.05,lerp(S.y+.085,S.y+.27-c*.7,st),lerp(S.z+.02,S.z+.02,st)-lb*.22-this.thr*.02);P.ride({hip,lean:lerp(.24,.46,st)+clamp(this.v/110,0,.14)-lb*.14,roll:-ln*.38,handL:gL.add(WRIST),handR:gR.add(WRIST),footL:fL.add(new V3(.0,A,-.035)),footR:fR.add(new V3(0,A,-.035)),kneeOut:.22,elbowUp:.35,headYaw:lookYaw*.6+this.steer*.5,headPitch:.02,toeOut:.08})}
-    else{const y=fL.y;const hip=new V3(ln*.06,y+P.hipRest.y-.115-c*.75-Math.max(0,this.v/60),-.13-lb*.16+.02);P.ride({hip,lean:.08+clamp(this.v/90,0,.12)-lb*.12+c*.35,roll:-ln*.40,handL:gL.add(WRIST),handR:gR.add(WRIST),footL:fL.add(new V3(0,A,-.03)),footR:fR.add(new V3(0,A,-.03)),kneeOut:.3,elbowUp:-.35,headYaw:lookYaw*.6+this.steer*.5,headPitch:.03,toeOut:.35})}}
+    else{const y=fL.y;const back=.085,hip=new V3(ln*.06,y+P.hipRest.y-.055-c*.5-clamp(this.v/250,0,.035),-.285-lb*.12);P.ride({hip,lean:.05+clamp(this.v/90,0,.11)-lb*.10+c*.35,roll:-ln*.40,handL:gL.add(WRIST),handR:gR.add(WRIST),footL:fL.add(new V3(0,A,-.03-back)),footR:fR.add(new V3(0,A,-.03-back)),kneeOut:.3,elbowUp:-.45,headYaw:lookYaw*.6+this.steer*.5,headPitch:.03,toeOut:.35})}}
 }
 const proto={};
 /** a friend's bike: same model without its own headlamp light, lamps glow on their own */

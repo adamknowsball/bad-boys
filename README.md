@@ -25,3 +25,5 @@ There is one map (`public/world/`, 8 x 4.3 km): Záskalie, the gorge, Považská
 - Engine: three.js (MIT). Fonts: Barlow Condensed and Permanent Marker.
 
 Fan-made. Interiors, people, jobs and pay are made up. Business names in the town only mark real places from the map; none is connected to this game. Not connected to Beta, KuKirin, Fox or any firecracker brand.
+
+Update 5: `src/bikeshop.js` is Bum Bike, the made-up shop in town (plot in `SHOP`, `src/homesite.js`), `src/paint.js` resprays bikes, and `CARS_ON_MAIN` in `src/npc.js` switches traffic on the main roads on or off.

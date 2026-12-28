@@ -2,9 +2,10 @@
 import {W,baseHeight,MAIN} from './core.js';
 const CAR=new Set(['tertiary','unclassified','residential','service','primary','secondary','trunk','primary_link','secondary_link','tertiary_link','trunk_link','living_street']);
 const cost={primary:1,secondary:1,trunk:1,primary_link:1.05,secondary_link:1.05,tertiary_link:1.05,trunk_link:1.05,living_street:1.2,pedestrian:1.6,cycleway:1.7,tertiary:1,unclassified:1.05,residential:1.1,service:1.25,track:1.7,path:2.4,footway:3,steps:9,unknown:2};
-export const G={n:[],adj:[],car:[]};
-export function buildNav(){const id=new Map(),n=G.n,adj=G.adj,rd=[];const node=(p,r,car)=>{const k=p[0]+','+p[1];let i=id.get(k);if(i===undefined){i=n.length;id.set(k,i);n.push(p);adj.push([]);rd.push(r);G.car.push(car)}if(car)G.car[i]=true;return i};
-  const all=W.roads;const link=(a,b,c,car)=>{const d=Math.hypot(n[a][0]-n[b][0],n[a][1]-n[b][1]);adj[a].push([b,d*c,car]);adj[b].push([a,d*c,car])};
+/** car: cars may use it, main: on a main road, w: road width in metres */
+export const G={n:[],adj:[],car:[],main:[],w:[],minor:[]};
+export function buildNav(){const all=W.roads,id=new Map(),n=G.n,adj=G.adj,rd=[];const node=(p,r,car)=>{const k=p[0]+','+p[1];let i=id.get(k);if(i===undefined){i=n.length;id.set(k,i);n.push(p);adj.push([]);rd.push(r);G.car.push(car);G.main.push(false);G.w.push(0);G.minor.push(true)}if(car)G.car[i]=true;const q=all[r];if(MAIN.has(q.c))G.main[i]=true;if(q.c!=='service')G.minor[i]=false;if(car)G.w[i]=Math.max(G.w[i],q.w);p=n[i];p.w=G.w[i];p.main=G.main[i];return i};
+  const link=(a,b,c,car)=>{const d=Math.hypot(n[a][0]-n[b][0],n[a][1]-n[b][1]);adj[a].push([b,d*c,car]);adj[b].push([a,d*c,car])};
   all.forEach((r,ri)=>{const car=CAR.has(r.c);const P=[];r.pts.forEach((b,i)=>{if(i){const a=r.pts[i-1],k=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/10);for(let j=1;j<k;j++)P.push([a[0]+(b[0]-a[0])*j/k,a[1]+(b[1]-a[1])*j/k])}P.push(b)});for(let i=0;i<P.length;i++){const b=node(P[i],ri,car);if(i)link(node(P[i-1],ri,car),b,cost[r.c]||2,car)}});
   // join endings that nearly touch another road
   const h=new Map(),c=12;n.forEach((p,i)=>{const k=Math.floor(p[0]/c)+','+Math.floor(p[1]/c);(h.get(k)||h.set(k,[]).get(k)).push(i)});
@@ -15,8 +16,9 @@ export function buildNav(){const id=new Map(),n=G.n,adj=G.adj,rd=[];const node=(
 /** road nodes in the square around a point */
 export function around(x,z,r){const o=[];for(let i=Math.floor((x-r)/64);i<=Math.floor((x+r)/64);i++)for(let j=Math.floor((z-r)/64);j<=Math.floor((z+r)/64);j++){const l=G.grid.get(i*4096+j);if(l)o.push(...l)}return o}
 export function nearest(x,z,car=false){for(let r=64;r<9000;r*=2){let b=-1,bd=r*r;for(const i of around(x,z,r)){if(car&&!G.car[i])continue;const d=(G.n[i][0]-x)**2+(G.n[i][1]-z)**2;if(d<bd){bd=d;b=i}}if(b>=0)return b}return-1}
-export function route(x0,z0,x1,z1,car=false){const s=nearest(x0,z0,car),t=nearest(x1,z1,car),n=G.n;if(s<0||t<0)return[];const D=new Float64Array(n.length).fill(1e18),P=new Int32Array(n.length).fill(-1),H=[[0,s]];D[s]=0;const push=e=>{H.push(e);let i=H.length-1;while(i){const p=(i-1)>>1;if(H[p][0]<=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p}},pop=()=>{const r=H[0],e=H.pop();if(H.length){H[0]=e;let i=0;for(;;){let l=2*i+1,m=i;if(l<H.length&&H[l][0]<H[m][0])m=l;l++;if(l<H.length&&H[l][0]<H[m][0])m=l;if(m===i)break;[H[m],H[i]]=[H[i],H[m]];i=m}}return r};
-  const hh=i=>Math.hypot(n[i][0]-n[t][0],n[i][1]-n[t][1]);while(H.length){const[f,u]=pop();if(u===t)break;if(f>D[u]+hh(u)+1e-6)continue;for(const[v,c,k]of G.adj[u]){if(car&&!k)continue;const d=D[u]+c;if(d<D[v]){D[v]=d;P[v]=u;push([d+hh(v),v])}}}
+/** car: true for cars, 'walk' for people, who cross main roads but never walk along them */
+export function route(x0,z0,x1,z1,car=false){const walk=car==='walk',s=nearest(x0,z0,car===true),t=nearest(x1,z1,car===true),n=G.n;if(s<0||t<0)return[];const D=new Float64Array(n.length).fill(1e18),P=new Int32Array(n.length).fill(-1),H=[[0,s]];D[s]=0;const push=e=>{H.push(e);let i=H.length-1;while(i){const p=(i-1)>>1;if(H[p][0]<=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p}},pop=()=>{const r=H[0],e=H.pop();if(H.length){H[0]=e;let i=0;for(;;){let l=2*i+1,m=i;if(l<H.length&&H[l][0]<H[m][0])m=l;l++;if(l<H.length&&H[l][0]<H[m][0])m=l;if(m===i)break;[H[m],H[i]]=[H[i],H[m]];i=m}}return r};
+  const hh=i=>Math.hypot(n[i][0]-n[t][0],n[i][1]-n[t][1]);while(H.length){const[f,u]=pop();if(u===t)break;if(f>D[u]+hh(u)+1e-6)continue;for(const[v,c,k]of G.adj[u]){if(walk?G.main[u]&&G.main[v]:car&&!k)continue;const d=D[u]+c;if(d<D[v]){D[v]=d;P[v]=u;push([d+hh(v),v])}}}
   if(P[t]<0&&s!==t)return[];const o=[];for(let i=t;i>=0;i=P[i])o.push(n[i]);return o.reverse()}
 /** the whole map as one picture, k pixels per metre; the ground is painted at a third of that size */
 export function drawMap(k=.45){const c=document.createElement('canvas');c.width=Math.round(W.sx*k);c.height=Math.round(W.sz*k);const x=c.getContext('2d'),w=Math.round(c.width/3),h=Math.round(c.height/3),im=x.createImageData(w,h),kk=w/W.sx;
