@@ -1,10 +1,11 @@
 // Image pipeline: HDR scene -> ambient occlusion, sun shafts, bloom, eye adaptation -> filmic grade.
 import * as THREE from 'three';import {Q,clamp} from './core.js';import {U,sunDir} from './env.js';
 const VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const DEP=`uniform sampler2D tD;uniform mat4 iP;uniform vec2 px;varying vec2 vUv;vec3 vp(vec2 u){vec4 p=iP*vec4(vec3(u,texture2D(tD,u).r)*2.-1.,1.);return p.xyz/p.w;}`;
+// Depth is read by whole pixels. The half-size targets sit exactly between two pixels, and rounding there drew vertical lines on screen.
+const DEP=`uniform sampler2D tD;uniform mat4 iP;uniform vec2 px;varying vec2 vUv;vec3 vi(ivec2 c){ivec2 s=textureSize(tD,0);c=clamp(c,ivec2(0),s-1);vec4 p=iP*vec4(vec3((vec2(c)+.5)/vec2(s),texelFetch(tD,c,0).r)*2.-1.,1.);return p.xyz/p.w;}vec3 vp(vec2 u){return vi(ivec2(floor(u*vec2(textureSize(tD,0)))));}`;
 const AO=DEP+`uniform float pj;float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
-void main(){float d=texture2D(tD,vUv).r;if(d>=.999999){gl_FragColor=vec4(1.,0.,0.,1.);return;}vec3 P=vp(vUv);float z=-P.z;if(z>140.){gl_FragColor=vec4(1.,z/200.,0.,1.);return;}
-vec3 l=vp(vUv-vec2(px.x,0.)),r=vp(vUv+vec2(px.x,0.)),t=vp(vUv+vec2(0.,px.y)),b=vp(vUv-vec2(0.,px.y));vec3 dx=abs(l.z-P.z)<abs(r.z-P.z)?P-l:r-P,dy=abs(b.z-P.z)<abs(t.z-P.z)?P-b:t-P;vec3 N=normalize(cross(dx,dy));
+void main(){ivec2 c0=ivec2(gl_FragCoord.xy)*2;float d=texelFetch(tD,min(c0,textureSize(tD,0)-1),0).r;if(d>=.999999){gl_FragColor=vec4(1.,0.,0.,1.);return;}vec3 P=vi(c0);float z=-P.z;if(z>140.){gl_FragColor=vec4(1.,z/200.,0.,1.);return;}
+vec3 l=vi(c0-ivec2(2,0)),r=vi(c0+ivec2(2,0)),t=vi(c0+ivec2(0,2)),b=vi(c0-ivec2(0,2));vec3 dx=abs(l.z-P.z)<abs(r.z-P.z)?P-l:r-P,dy=abs(b.z-P.z)<abs(t.z-P.z)?P-b:t-P;vec3 N=normalize(cross(dx,dy));
 float a=ign(gl_FragCoord.xy)*6.2832,o=0.,o2=0.;P+=N*z*.0015;
 for(int i=0;i<14;i++){float f=(float(i)+.5)/14.,R=mix(.10,2.2,f*f),s=a+float(i)*2.399;vec2 q=vUv+vec2(cos(s),sin(s)*px.y/px.x)*clamp(R*pj/z,px.x*2.,.16);vec3 v=vp(q)-P;float D=dot(v,v),c=dot(N,v)/sqrt(D+1e-5);float w=clamp(1.-D/(R*R*5.),0.,1.);o+=max(0.,c-.12)*w;}
 float ao=clamp(1.-o/14.*2.7,0.,1.);gl_FragColor=vec4(mix(ao,1.,smoothstep(70.,140.,z)),z/200.,0.,1.);}`;

@@ -2,7 +2,7 @@
 :root{--blue:#0b4ea2;--red:#e0202c;--yel:#ffd21f;--ink:#111418;--pl:#fbfbf8}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none}[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#0c0f12;overflow:hidden;font-family:'Barlow Condensed',Arial Narrow,sans-serif;font-weight:500;color:#fff;touch-action:none}
-canvas{display:block}#view,#hud,#menu,#panel,#load,#touch{position:fixed;inset:0}#hud{pointer-events:none;text-shadow:0 1px 3px #000a}
+canvas{display:block}#view canvas{width:100%!important;height:100%!important}#view,#hud,#menu,#panel,#load,#touch{position:fixed;inset:0}#hud{pointer-events:none;text-shadow:0 1px 3px #000a}
 .plate{background:var(--pl);color:var(--ink);border:2px solid var(--ink);border-radius:7px;display:flex;text-shadow:none;box-shadow:0 2px 0 #0006}
 .plate>i{width:15px;background:var(--blue);border-radius:4px 0 0 4px;flex:none}
 #goal{position:absolute;left:18px;top:16px;max-width:min(420px,56vw)}#goal div{padding:5px 14px 7px 11px;display:grid}#goal b{font-weight:800;font-size:24px;line-height:1.05;letter-spacing:.01em}#goal span{font-size:17px;line-height:1.15;color:#444c55}
