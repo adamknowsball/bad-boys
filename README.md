@@ -14,7 +14,7 @@ A 3D browser game about a teenager in Záskalie, Slovakia. Wake up, ride a Beta 
 - `public/`: baked map, textures, models.
 - `tools/`: scripts that made those files. `bake_world.py` map, `textures.py`, `people.py`, `blender/` bikes and car (Blender Python), `helmet.py`, `road_tex.py`, `sounds.py`, `voices.py`. `tools/test/physics.mjs` checks the riding physics.
 
-There is one map (`public/world/`, 8 x 4.3 km): Záskalie, the gorge, Považská Teplá and Považská Bystrica. `village.js` builds Záskalie in detail, `town.js` builds everything else with detailed blocks only around the player, `jobs.js` holds the town jobs and `work.js` joins them with the village missions. `tools/bake_world.py` bakes the map; run `tools/bake_homes.py` after it, which finds the houses the player's home can replace (`homes.json`). `homesite.js` puts the home on the picked plot; `?house=N` tries one. `net.js` is the multiplayer: a room code, PeerJS to connect, the room's owner passes the messages on. `?peerport=N` uses a local PeerServer for testing.
+There is one map (`public/world/`, 10.8 x 7 km): Záskalie, the gorge, Považská Teplá and Považská Bystrica. `village.js` builds Záskalie in detail, `town.js` builds everything else with detailed blocks only around the player, `jobs.js` holds the town jobs and `work.js` joins them with the village missions. `tools/bake_world.py` bakes the map; run `tools/bake_homes.py` after it, which finds the houses the player's home can replace (`homes.json`). `homesite.js` puts the home on the picked plot; `?house=N` tries one. `net.js` is the multiplayer: a room code, PeerJS to connect, the room's owner passes the messages on. `?peerport=N` uses a local PeerServer for testing.
 
 ## Credits
 

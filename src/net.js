@@ -2,7 +2,7 @@
 // browser to browser (WebRTC); the free PeerJS service only introduces them to each other.
 import * as THREE from 'three';
 import {clamp,lerp,angDiff,inMap,height} from './core.js';import {Person,helmet} from './people.js';import {remoteVehicle} from './vehicle.js';import {hud,panel,$} from './hud.js';import {ITEMS} from './shop.js';import {sfx} from './audio.js';import {paint,PAINTS} from './paint.js';
-const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),VER=1,MAX=8,PRE='badboys-valley-'+VER+'-',ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',qs=new URLSearchParams(location.search);
+const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),VER=2,MAX=8,PRE='badboys-valley-'+VER+'-',ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',qs=new URLSearchParams(location.search);
 const TOP=['#2f6fb0','#3c8a4e','#c9822b','#7a4fa0','#b8433a','#2c8a8a','#8a8f98','#c24f86'],MODE=['foot','ride','fall','sit','lie'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),clean=s=>String(s??'').replace(/[^\p{L}\p{N} _.-]/gu,'').trim().slice(0,14)||'Bad boy',num=(v,a,b)=>Number.isFinite(v)?clamp(v,a,b):0;
 const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>ABC[v%ABC.length]).join('');

@@ -23,17 +23,17 @@ function resample(P,st){const o=[P[0]];let acc=0;for(let i=1;i<P.length;i++){con
 export function shapeRoads(){
   const roads=chain(W.roads.filter(r=>r.p)).sort((a,b)=>(ORDER[a.c]??5)-(ORDER[b.c]??5)||b.p.length-a.p.length);
   // segment hash
-  const hc=16,H=new Map(),put=(x,z,v)=>{const k=Math.floor(x/hc)*4096+Math.floor(z/hc);let l=H.get(k);if(!l)H.set(k,l=[]);l.push(v)};
-  const hits=[];
-  /** nearest point on every road close to (x,z), for roads with index < lim */
-  const query=(x,z,lim,reach)=>{hits.length=0;const r=Math.ceil(reach/hc),ci=Math.floor(x/hc),cj=Math.floor(z/hc);for(let i=ci-r;i<=ci+r;i++)for(let j=cj-r;j<=cj+r;j++){const l=H.get(i*4096+j);if(!l)continue;for(const[ri,k]of l){if(ri>=lim)continue;const q=roads[ri],a=q.p[k],b=q.p[k+1],dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz,t=clamp(((x-a[0])*dx+(z-a[1])*dz)/L,0,1),ex=x-a[0]-dx*t,ez=z-a[1]-dz*t,d=Math.hypot(ex,ez);let h=hits.find(o=>o.r===ri);if(!h)hits.push(h={r:ri,d:1e9});if(d<h.d){h.d=d;h.k=k;h.t=t;h.side=dx*ez-dz*ex>0?1:-1}}}return hits};
+  const hc=16,H=new Map(),put=(x,z,ri,k)=>{const c=Math.floor(x/hc)*4096+Math.floor(z/hc);let l=H.get(c);if(!l)H.set(c,l=[]);l.push(ri,k)};
+  const hits=[],mark=new Int32Array(roads.length),slot=new Int32Array(roads.length);let turn=0;
+  /** nearest point on every road close to (x,z), for roads with index < lim. Runs a few million times while loading */
+  const query=(x,z,lim,reach)=>{hits.length=0;turn++;const r=Math.ceil(reach/hc),ci=Math.floor(x/hc),cj=Math.floor(z/hc),far=(reach+3)*(reach+3);for(let i=ci-r;i<=ci+r;i++){const gx=x<i*hc?i*hc-x:x>(i+1)*hc?x-(i+1)*hc:0;for(let j=cj-r;j<=cj+r;j++){const gz=z<j*hc?j*hc-z:z>(j+1)*hc?z-(j+1)*hc:0;if(gx*gx+gz*gz>far)continue;const l=H.get(i*4096+j);if(!l)continue;for(let n=0;n<l.length;n+=2){const ri=l[n];if(ri>=lim)continue;const k=l[n+1],p=roads[ri].p,a=p[k],ax=x-a[0],az=z-a[1];if(ax*ax+az*az>far)continue;const b=p[k+1],dx=b[0]-a[0],dz=b[1]-a[1];let t=(ax*dx+az*dz)/(dx*dx+dz*dz);t=t<0?0:t>1?1:t;const ex=ax-dx*t,ez=az-dz*t,d=ex*ex+ez*ez;let h;if(mark[ri]!==turn){mark[ri]=turn;slot[ri]=hits.length;hits.push(h={r:ri,d:1e9,k:0,t:0,side:1})}else h=hits[slot[ri]];if(d<h.d){h.d=d;h.k=k;h.t=t;h.side=dx*ez-dz*ex>0?1:-1}}}}for(const h of hits)h.d=Math.sqrt(h.d);return hits};
   const surf=(x,z,lim=1e9)=>{let sw=0,y=0;for(const h of query(x,z,lim,13)){const q=roads[h.r],yy=lerp(q.y[h.k],q.y[h.k+1],h.t),e=Math.max(0,h.d-q.w*.42),f=Math.max(0,1-h.d/14);const w=f*f*(MAIN.has(q.c)?6:1)/((e*e+.06)*(1+e));sw+=w;y+=yy*w}return sw>0?y/sw:null};
   const pads=W.pads||[];
   roads.forEach((q,ri)=>{let p=resample(q.p,2);for(let it=0;it<6;it++){const o=p.map(a=>a);for(let i=1;i<p.length-1;i++)o[i]=[(p[i-1][0]+2*p[i][0]+p[i+1][0])/4,(p[i-1][1]+2*p[i][1]+p[i+1][1])/4];p=o}q.p=p;const n=p.length,y=p.map(a=>baseHeight(a[0],a[1])),pin=new Uint8Array(n);
     // side roads meet the bigger road at its own height
     p.forEach((a,i)=>{for(const h of query(a[0],a[1],ri,8))if(h.d<roads[h.r].w/2+.6){y[i]=surf(a[0],a[1],ri);pin[i]=1;break}for(const c of pads)if(Math.abs(a[0]-c.r[0])<c.r[2]/2+9&&Math.abs(a[1]-c.r[1])<c.r[3]/2+9)pin[i]=1});
     const its=MAIN.has(q.c)?150:60;let Y=Float64Array.from(y);for(let it=0;it<its;it++){const o=Float64Array.from(Y);for(let i=0;i<n;i++)if(!pin[i])o[i]=(Y[Math.max(0,i-1)]+2*Y[i]+Y[Math.min(n-1,i+1)])/4;Y=o}
-    q.y=Y;q.s=new Float32Array(n);for(let i=1;i<n;i++)q.s[i]=q.s[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);for(let i=0;i<n-1;i++)put((p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2,[ri,i])});
+    q.y=Y;q.s=new Float32Array(n);for(let i=1;i<n;i++)q.s[i]=q.s[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);for(let i=0;i<n-1;i++)put((p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2,ri,i)});
   R.roads=roads;
   /** distance to the paved edge with rounded corners where roads join */
   const edge=(x,z)=>{let e=99;for(const h of hits){const d=h.d-roads[h.r].w/2;const k=1.7,f=Math.max(0,k*2-Math.abs(e-d));e=e>90?d:Math.min(e,d)-f*f/(k*8)}return e};

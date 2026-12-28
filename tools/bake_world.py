@@ -1,5 +1,5 @@
 """Bakes real map data (Overture/OSM vectors + terrain tiles in /tmp/geo) into public/world.
-One map: Zaskalie in the east, the gorge, Povazska Tepla and Povazska Bystrica in the west.
+One map: Zaskalie in the east, the gorge, Povazska Tepla and Povazska Bystrica in the west, Udica in the north-west.
 Origin is Zaskalie, x east, z south, metres. West of TX is the town zone."""
 import json,math,gzip,sys
 import numpy as np
@@ -9,7 +9,7 @@ from scipy.spatial import cKDTree
 from shapely.geometry import shape,Polygon,LineString,Point,box
 from shapely.ops import unary_union
 G='/tmp/geo/';OUT='public/world/'
-X0,Z0,SX,SZ=-6528.,-1536.,8064.,4320.;STEP=2.;NX,NZ=int(SX/STEP)+1,int(SZ/STEP)+1;MW,MH=5376,2880;PX=SX/MW;TX=-2500.
+X0,Z0,SX,SZ=-9216.,-4224.,10752.,7008.;STEP=2.;NX,NZ=int(SX/STEP)+1,int(SZ/STEP)+1;MW,MH=6720,4380;PX=SX/MW;TX=-2500.
 LON0,LAT0=18.5140,49.1360;KX=111320*math.cos(math.radians(LAT0))*1.0015;KY=111210.
 rng=np.random.default_rng(7)
 def ll(lon,lat):return (lon-LON0)*KX,-(lat-LAT0)*KY
@@ -24,10 +24,10 @@ def tr(g):
   return shape({'type':t,'coordinates':[f(r) for r in c]})
 _c={}
 def L(n):
-  # three downloads that overlap: keep every feature once
+  # four downloads that overlap: keep every feature once
   if n not in _c:
     o=[];seen=set()
-    for d in('','pov/','ext/'):
+    for d in('','pov/','ext/','udi/'):
       for f in json.load(open(G+d+n+'.json')):
         k=json.dumps(f['geom'])
         if k not in seen:seen.add(k);o.append((tr(f['geom']),f['p']))
@@ -35,12 +35,12 @@ def L(n):
   return _c[n]
 B=box(X0,Z0,X0+SX,Z0+SZ)
 # ---------- height
-H0=np.load(G+'all/h.npy').astype(float)
+H0=np.load(G+'big/h.npy').astype(float)
 axx=np.linspace(X0,X0+SX,NX);axz=np.linspace(Z0,Z0+SZ,NZ)
 def tilepx(lon,lat,z,x0,y0):
   n=2**z;return((lon+180)/360*n-x0)*256,((1-np.arcsinh(np.tan(np.radians(lat)))/math.pi)/2*n-y0)*256
 X,Z=np.meshgrid(axx,axz)
-lon,lat=inv(X,Z);px,py=tilepx(lon,lat,15,18061,11231)
+lon,lat=inv(X,Z);px,py=tilepx(lon,lat,15,18056,11225)
 H=map_coordinates(gaussian_filter(H0,3.0),[py-.5,px-.5],order=3,mode='nearest')
 BASE=float(np.floor(H.min()))-20
 def lines(g):
@@ -236,10 +236,12 @@ hN=lambda x,z:float(smp(H,[x],[z])[0])
 # ---------- trees
 print('trees')
 f2=gaussian_filter(FR,1);trees=[]
-cell=6.4;TS=8;tx,tz=np.meshgrid(np.arange(X0+4,X0+SX-4,cell),np.arange(Z0+4,Z0+SZ-4,cell));tx=tx+rng.uniform(-2.7,2.7,tx.shape);tz=tz+rng.uniform(-2.7,2.7,tz.shape);tx=tx.ravel().clip(X0+3,X0+SX-3);tz=tz.ravel().clip(Z0+3,Z0+SZ-3)
+cell=6.4;TS=6;tx,tz=np.meshgrid(np.arange(X0+4,X0+SX-4,cell),np.arange(Z0+4,Z0+SZ-4,cell));tx=tx+rng.uniform(-2.7,2.7,tx.shape);tz=tz+rng.uniform(-2.7,2.7,tz.shape);tx=tx.ravel().clip(X0+3,X0+SX-3);tz=tz.ravel().clip(Z0+3,Z0+SZ-3)
 I=((tz-Z0)/PX).astype(int);J=((tx-X0)/PX).astype(int)
 allr=np.minimum(np.minimum(pav,trk+.4),pth+.9)
 pr=f2[I,J]*np.where(rk[I,J]>.35,.10,1)*np.where(tx<TX,.75,1)
+# the empty hills between the villages in the north get fewer trees
+pr=pr*np.where((tz<-1536)&(allr[I,J]>8.5)&(yard[I,J]<.5),.62,1)
 keep=(rng.random(tx.size)<pr)&(allr[I,J]>1.9)&(wat[I,J]>.6)&(bd[I,J]>5)
 con=noise(260,11,2);ci=(np.round((tz-Z0)/STEP).astype(int),np.round((tx-X0)/STEP).astype(int));alt=H[ci];conif=con[ci]+ (alt-520)/160
 kind=np.where(conif+rng.normal(0,.45,tx.size)>.35,1,0)   # 1 spruce, 0 broadleaf (beech)
@@ -315,11 +317,11 @@ if 1:
 fe=[g for g,p in ld if p.get('class') in('residential','cemetery')]
 json.dump(dict(x0=X0,z0=Z0,sx=SX,sz=SZ,nx=NX,nz=NZ,step=STEP,tx=TX,base=BASE,buildings=MRR,roads=rd,water=ws,infra=inf,cem=[[ [round(a,1),round(b,1)] for a,b in g.exterior.coords] for g,p in ld if p.get('class')=='cemetery' and g.geom_type=='Polygon' and B.contains(g)],pads=[dict(name=n,y=round(padh[len(bld)+i]-BASE,2),r=SITES['pads'][i]['r']) for i,(p,n) in enumerate(pads)],sites=SITES,**ex),open(OUT+'world.json','w'),separators=(',',':'),ensure_ascii=False)
 # ---------- horizon 24 km
-S=Image.new('RGB',(6*256,7*256))
-for x in range(6):
-  for y in range(7):S.paste(Image.open('/tmp/geo/'+f'dem12/{2256+x}_{1401+y}.png').convert('RGB'),(x*256,y*256))
+S=Image.new('RGB',(7*256,7*256))
+for x in range(7):
+  for y in range(7):S.paste(Image.open('/tmp/geo/'+f'dem12/{2255+x}_{1401+y}.png').convert('RGB'),(x*256,y*256))
 a=np.asarray(S).astype(float);h12=a[...,0]*256+a[...,1]+a[...,2]/256-32768
-K=161;R=14000;b=np.linspace(-R,R,K);XX,ZZ=np.meshgrid(b+X0+SX/2,b+Z0+SZ/2);lo,la=inv(XX,ZZ);u,v=tilepx(lo,la,12,2256,1401)
+K=161;R=14000;b=np.linspace(-R,R,K);XX,ZZ=np.meshgrid(b+X0+SX/2,b+Z0+SZ/2);lo,la=inv(XX,ZZ);u,v=tilepx(lo,la,12,2255,1401)
 hh=map_coordinates(gaussian_filter(h12,2),[v,u],order=1,mode='nearest');print('far',hh.min(),hh.max(),u.min(),u.max(),v.min(),v.max())
 open(OUT+'far.bin','wb').write(gzip.compress(np.round((hh-BASE)*10).astype('<i2').tobytes(),9))
 # preview

@@ -29,6 +29,6 @@ export function placeHome(key){const h=homes.at(key),p=h?{x:h[2],z:h[3],a:h[4],y
   const M=p.drive.reduce((a,b)=>[a[0]+b[0]/p.drive.length,a[1]+b[1]/p.drive.length],[0,0]);each(M[0],M[1],70,(q,x,z)=>{const d=toLine(p.drive,x,z)-p.w/2;if(d<9)W.sdf[q]=Math.min(W.sdf[q],clamp(128+d*14,0,255))});
   const drive={c:'service',w:p.w,p:1,pts:p.drive};W.roads.push(drive);W.pads.unshift({name:'home',r:[p.x,p.z,25,13,p.a],y:p.y});
   W.noTree=(x,z)=>Math.abs(x-p.x)<90&&Math.abs(z-p.z)<90&&(toRect(p,HW,HD,x,z)<4.5||toLine(p.drive,x,z)<p.w/2+1.6);W.home=p}
-const AREA=[['Záskalie',100,-50,700],['Kostolec',1100,900,800],['Podmanín',-1704,2700,900],['Považská Teplá',-2928,-714,1000],['Považské Podhradie',-4078,-700,900],['Orlové',-6000,850,560],['Rozkvet',-5095,2900,500],['Stred',-4768,1929,500],['Dedovec',-3535,2900,700]];
+const AREA=[['Záskalie',100,-50,700],['Kostolec',1100,900,800],['Podmanín',-1704,2700,900],['Považská Teplá',-2928,-714,1000],['Považské Podhradie',-4078,-700,900],['Orlové',-6000,850,560],['Rozkvet',-5095,2900,500],['Stred',-4768,1929,500],['Dedovec',-3535,2900,700],['Udiča',-8233,-3300,950],['Prosné',-8900,-3950,400],['Klapy',-6300,-2080,600],['Horný Milochov',-7800,-1423,600],['Jasenica',-4500,-4200,900],['Podvažie',-3960,-2900,650],['Šebešťanová',-3300,-1850,500],['Plevník-Drienové',-1232,-3576,900]];
 /** the name of the quarter or village around a point */
 export function area(x,z){let b=null,bd=1;for(const[n,X,Z,r]of AREA){const d=Math.hypot(x-X,z-Z)/r;if(d<bd){bd=d;b=n}}return b||(x>-2500?'Záskalie valley':'Považská Bystrica')}

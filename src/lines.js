@@ -1,7 +1,7 @@
 // Everything people say, in Slovak. tools/voices.py turns each line into public/snd/v/<id>.mp3.
 // voice: [speed, pitch] applied to the recorded Slovak voice model.
-export const VOICE={mum:[1.0,.96],you:[1.08,.84],kov:[.95,.90],hud:[.92,.68],jano:[.86,.62],sused:[1.0,.70],suseda:[1.05,1.0],vodic:[1.1,.72],policajt:[.95,.66],skolnik:[1.0,.67],matus:[1.05,.80],nina:[1.08,1.06],pizza:[1.02,.68],pekar:[.92,.60],vedu:[1.05,.93],umyv:[1.0,.72],mech:[.98,.64],zak:[1.02,.97]};
-export const NAME={mum:'Mama',you:'Ja',kov:'Pani Kováčová',hud:'Pán Hudák',jano:'Dedo Jano',sused:'Sused',suseda:'Suseda',vodic:'Vodič',policajt:'Policajt',skolnik:'Školník',matus:'Matúš',nina:'Nina',pizza:'Šéf pizzerie',pekar:'Pekár',vedu:'Vedúca',umyv:'Majster',mech:'Mechanik',zak:'Zákazník'};
+export const VOICE={mum:[1.0,.96],you:[1.08,.84],kov:[.95,.90],hud:[.92,.68],jano:[.86,.62],sused:[1.0,.70],suseda:[1.05,1.0],vodic:[1.1,.72],policajt:[.95,.66],skolnik:[1.0,.67],matus:[1.05,.80],nina:[1.08,1.06],pizza:[1.02,.68],pekar:[.92,.60],vedu:[1.05,.93],umyv:[1.0,.72],mech:[.98,.64],maso:[.96,.61],zak:[1.02,.97]};
+export const NAME={mum:'Mama',you:'Ja',kov:'Pani Kováčová',hud:'Pán Hudák',jano:'Dedo Jano',sused:'Sused',suseda:'Suseda',vodic:'Vodič',policajt:'Policajt',skolnik:'Školník',matus:'Matúš',nina:'Nina',pizza:'Šéf pizzerie',pekar:'Pekár',vedu:'Vedúca',umyv:'Majster',mech:'Mechanik',maso:'Mäsiar',zak:'Zákazník'};
 export const LINES={
   wake:['you','Ešte päť minút... Nie. Dnes bude dobrý deň.'],
   mum1:['mum','Dobré ráno! Rovno do školy, prilbu na hlavu a dnes žiadne problémy. Sľubuješ?'],
@@ -31,6 +31,8 @@ export const LINES={
   t_bread:['pekar','Chlieb je ešte teplý. Štyria zákazníci čakajú, tak švihaj.'],t_bread2:['pekar','Dobrá robota, chlapče. Na, tu máš peniaze.'],
   t_kauf:['vedu','Ľudia nechali vozíky po celom parkovisku. Prines ich späť ku vchodu.'],t_kauf2:['vedu','Všetky sú späť. Ďakujem, tu je výplata.'],
   t_wash:['umyv','Pozri na tú špinu! Zober si špongiu a poriadne ho vydrhni.'],t_wash2:['umyv','Lesklý ako nový! Zaslúžiš si každé euro.'],
+  u_meat:['maso','Klobásy sú čerstvé z udiarne. Štyri domy v Udiči, a nič cestou nezjedz!'],u_meat2:['maso','Všetko doručené? Šikovný. Tu máš peniaze a jednu klobásu navyše.'],u_town:['you','Udiča! Pri priehrade je najlepšia cesta na závodenie.'],
+  u_lake:['matus','Okolo priehrady až do Klapov. Kto prehrá, platí kofolu!'],u_lake2:['matus','No dobre, kofola je na mňa. Ale chcem odvetu!'],
   bs_hi:['mech','Vitaj! Motorky sú vľavo, kolobežky vpravo. Čo ti namontujem?'],bs_fit:['mech','Hotovo. Ide ako raketa, tak opatrne.'],bs_col:['mech','Nový lak. Vyzerá to parádne!'],bs_poor:['mech','Na to ešte nemáš, kamarát. Najprv si zarob.'],
   t_moto:['mech','Prejdi všetky brány a hlavne mi nič nerozbi.'],t_moto2:['mech','Ide ako hodinky. Máš talent, chlapče.'],
   t_race:['matus','Môj čas neprekonáš. Stavíme sa?'],t_race2:['matus','To nie je možné! Dobre, vyhral si.'],

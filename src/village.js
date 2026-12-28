@@ -4,7 +4,7 @@ import {W,Q,MAIN,inMap,cull,rng,height,normal,paved,track,waterD,addBox as addBo
 import {Geo,C,M,board} from './geo.js';
 const WALL=['#e9e2d2','#f0e6c8','#e6c98f','#e3b98a','#d9cfb8','#f2efe8','#c9d3b2','#e8d3bd','#d6b9a0','#cfd4d6','#edd9a3','#dcc3b4','#e5e0d6','#c7b299'],ROOF=['#8c3b25','#9a4a2e','#7a3223','#6b3a2a','#a65336','#4a4341','#5a3a30','#8a4530','#6f6a66'],WHITE=C('#eceae4'),BRWN=C('#5b3a22'),GREY=C('#8c8a86'),DARK=C('#2b2a2a');
 /** the village proper, built in full; everything else is made by town.js */
-export const inVil=(x,z)=>x>-1520&&z<1520;
+export const inVil=(x,z)=>x>-1520&&z<1520&&z>-1536;
 // V.quiet: rebuild the looks of a house without registering its walls, doors and bins again
 const addBox=(...a)=>V.quiet?null:addBox0(...a);
 export const V={quiet:false,inside:()=>false,update:()=>false,doors:[],poles:[],bins:[],wheelie:[],houses:[],lamps:[]};

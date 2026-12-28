@@ -16,7 +16,7 @@ def h(x,z):
   return H[j,i]*(1-a)*(1-c)+H[j,i+1]*a*(1-c)+H[j+1,i]*(1-a)*c+H[j+1,i+1]*a*c
 def rect(x,z,w,d,a,u0=0,v0=0):
   c,s=math.cos(a),math.sin(a);return Polygon([(x+(u+u0)*c-(v+v0)*s,z+(u+u0)*s+(v+v0)*c) for u,v in((-w/2,-d/2),(w/2,-d/2),(w/2,d/2),(-w/2,d/2))])
-vil=lambda b:b['x']>-1520 and b['z']<1520  # there the houses are drawn as plain rectangles
+vil=lambda b:b['x']>-1520 and -1536<b['z']<1520  # there the houses are drawn as plain rectangles
 BL=W['buildings'];P=[Polygon(b['poly']).buffer(0) if b.get('poly') and not vil(b) else rect(b['x'],b['z'],b['w'],b['d'],b['a']) for b in BL];T=STRtree(P)
 CAR={'tertiary','unclassified','residential','service','primary','secondary','living_street'}
 roads=[(LineString(r['pts']),r) for r in W['roads'] if len(r['pts'])>1];RT=STRtree([r[0] for r in roads]);cars=[r for r in roads if r[1]['c'] in CAR];CT=STRtree([r[0] for r in cars])
