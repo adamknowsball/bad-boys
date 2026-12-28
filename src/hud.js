@@ -1,5 +1,5 @@
 // DOM side of the game: HUD, menus, minimap, input devices.
-import {W,clamp} from './core.js';import {sfx} from './audio.js';
+import {W,clamp} from './core.js';import {sfx,voice} from './audio.js';import {LINES,NAME} from './lines.js';
 export const $=s=>document.querySelector(s);const esc=s=>String(s).replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;');
 export const In={k:new Set(),hit:new Set(),mx:0,my:0,wheel:0,ax:0,ay:0,pad:null,touch:false,lock:false,last:0};
 export const down=(...c)=>c.some(q=>In.k.has(q)),hit=c=>In.hit.has(c);
@@ -14,11 +14,14 @@ export function pollPad(){const p=[...(navigator.getGamepads?.()||[])].find(q=>q
 const set=(el,v)=>{if(el._v!==v){el._v=v;el.innerHTML=v}};
 export const hud={
   goal(t,s=''){set($('#goalT'),esc(t));set($('#goalS'),esc(s));$('#goal').hidden=!t},
-  stat(h,rep,heat){const m=Math.floor(h*60)%1440;set($('#clock'),String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));set($('#rep'),rep+' street cred');set($('#heat'),heat>.15?'POLICE '+'●'.repeat(Math.ceil(heat))+'○'.repeat(Math.max(0,3-Math.ceil(heat))):'')},
+  stat(h,rep,heat,money=0){set($('#cash'),money.toFixed(money%1?2:0).replace('.',',')+' €');const m=Math.floor(h*60)%1440;set($('#clock'),String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));set($('#rep'),rep+' street cred');set($('#heat'),heat>.15?'POLICE '+'●'.repeat(Math.ceil(heat))+'○'.repeat(Math.max(0,3-Math.ceil(heat))):'')},
   prompt(t){set($('#prompt'),t?`<kbd>${In.touch?'Use':'E'}</kbd>${esc(t)}`:'')},
   say(who,t,sec=3.2){const e=$('#sub');set(e,who?`<b>${esc(who)}:</b> ${esc(t)}`:esc(t));clearTimeout(this.st);this.st=setTimeout(()=>set(e,''),sec*1000)},
+  /** a person speaks a Slovak line from lines.js; d = distance to the listener */
+  line(id,d=0){const[w,t]=LINES[id];const len=Math.max(2.4,t.length*.075+1);this.say(NAME[w],t,len);voice(id,d);return len},
+  cash(n,why=''){const e=$('#pay');e.textContent=(n>0?'+':'−')+Math.abs(n)+' € '+why;e.className=n>0?'up':'dn';clearTimeout(this.ct);this.ct=setTimeout(()=>e.className='',2600)},
   toast(t,sec=2.4){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(this.tt);this.tt=setTimeout(()=>e.classList.remove('on'),sec*1000)},
-  items(bag,sel,D){const e=$('#items');set(e,bag.map((b,i)=>`<div class="${i===sel?'on':''}" data-i="${i}"><u>${i+1}</u>${D[b.id].i}<em>${b.n}</em></div>`).join(''))},
+  items(bag,sel,D){const e=$('#items');set(e,bag.map((b,i)=>`<div class="${i===sel?'on':''}" data-i="${i}"><u>${i+1}</u>${D[b.id].tag?`<span class="cr" style="--c:${D[b.id].col};--h:${(.55+D[b.id].bang*.45).toFixed(2)}"><b>${D[b.id].tag}</b></span>`:D[b.id].i}<em>${b.n}</em></div>`).join(''))},
   hold(p){$('#hold').hidden=p<=0;$('#hold').firstElementChild.style.width=p*100+'%'},
   dial(v){const b=$('#speed');if(!v){b.hidden=true;return}b.hidden=false;const c=$('#dial'),x=c.getContext('2d'),w=360,h=200;x.clearRect(0,0,w,h);const cx=250,cy=140,R=96,beta=v.kind==='beta',max=beta?90:55,a0=Math.PI*.86,a1=Math.PI*2.14;x.lineCap='butt';x.shadowColor='#000a';x.shadowBlur=6;x.lineWidth=13;x.strokeStyle='#0d1116c8';x.beginPath();x.arc(cx,cy,R,a0,a1);x.stroke();const f=beta?v.rpm:clamp(v.kmh/max,0,1);x.strokeStyle=beta&&f>.88?'#e0202c':'#ffd21f';x.beginPath();x.arc(cx,cy,R,a0,a0+(a1-a0)*clamp(f,.005,1));x.stroke();x.fillStyle='#fff';x.textAlign='center';x.font="800 76px 'Barlow Condensed'";x.fillText(Math.round(v.kmh),cx,cy+18);x.font="700 20px 'Barlow Condensed'";x.fillText(beta?'km/h   gear '+(v.kmh<1?'N':v.gear):'km/h',cx,cy+44);
     x.textAlign='right';x.fillText(beta?'FUEL':'BATTERY',134,150);x.shadowBlur=0;x.fillStyle='#0d1116c8';x.fillRect(34,158,100,12);x.fillStyle=v.fuel<.15?'#e0202c':'#fbfbf8';x.fillRect(34,158,100*v.fuel,12);
@@ -29,6 +32,6 @@ export const hud={
     x.fillStyle='#fff';x.strokeStyle='#111';x.lineWidth=3;x.beginPath();x.moveTo(S/2,S/2-13);x.lineTo(S/2+9,S/2+10);x.lineTo(S/2,S/2+5);x.lineTo(S/2-9,S/2+10);x.closePath();x.fill();x.stroke()},
   lesson(o){$('#lesson').hidden=!o;if(!o)return;const e=$('#eye');e.className=o.eye;set(e,{board:'Back turned, go!',warn:'Turning around...',look:'WATCHING, sit still'}[o.eye]);$('#laugh').style.width=clamp(o.laugh,0,100)+'%';set($('#task'),esc(o.task||''));set($('#strikes'),`Strikes ${o.strikes} / 3`);set($('#pranks'),o.pranks||'')}
 };
-export function panel(html,on){const p=$('#panel');if(!html){p.hidden=true;p.innerHTML='';return}p.innerHTML=`<div class="card">${html}</div>`;p.hidden=false;p.onclick=e=>{const b=e.target.closest('[data-a]');if(b){sfx.ui();on(b.dataset.a,b)}}}
+export function panel(html,on,cls=''){const p=$('#panel');if(!html){p.hidden=true;p.innerHTML='';return}p.innerHTML=`<div class="card ${cls}">${html}</div>`;p.hidden=false;p.onclick=e=>{const b=e.target.closest('[data-a]');if(b){sfx.ui();on(b.dataset.a,b)}}}
 export function menu(html,on){const p=$('#menu');p.hidden=!html;p.innerHTML=html||'';p.onclick=e=>{const b=e.target.closest('[data-a]');if(b){on(b.dataset.a)}}}
 export const KEYS=`<div class="keys"><div><kbd>W A S D</kbd>Walk, or throttle, brake and steer</div><div><kbd>Mouse</kbd>Look around</div><div><kbd>Shift</kbd>Run, or lean back for a wheelie</div><div><kbd>C</kbd>Crouch, or lean forward</div><div><kbd>Space</kbd>Jump, or rear brake to slide</div><div><kbd>E</kbd>Use, get on, get off</div><div><kbd>Click</kbd>Use the item in your hand</div><div><kbd>1 - 5</kbd>Pick an item</div><div><kbd>V</kbd>First or third person</div><div><kbd>L</kbd>Headlight or torch</div><div><kbd>H</kbd>Horn</div><div><kbd>R</kbd>Pick your bike up</div><div><kbd>M</kbd>Map</div><div><kbd>Esc</kbd>Pause</div></div>`;

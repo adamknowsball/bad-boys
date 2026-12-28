@@ -1,0 +1,45 @@
+Recordings from freesound.org, all CC0, taken from the ESC-50 collection by Karol J. Piczak.
+
+eng_idle: "Motorbike Idling.wav" by lmbubec, http://www.freesound.org/people/lmbubec/sounds/119455/
+eng_mid: "chainsaw.WAV" by stomachache, http://www.freesound.org/people/stomachache/sounds/47250/
+eng_high: "chainsaw.wav" by UncleSigmund, http://www.freesound.org/people/UncleSigmund/sounds/116765/
+motor: "hoover.mp3" by winsx87, http://www.freesound.org/people/winsx87/sounds/152020/
+car: "Car Engine Idling.wav" by jpkweli, http://www.freesound.org/people/jpkweli/sounds/154758/
+wind: "wind3.wav" by eliasheuninck, http://www.freesound.org/people/eliasheuninck/sounds/29532/
+birds: "binaural-birds-06-05-2013.flac" by dwareing, http://www.freesound.org/people/dwareing/sounds/187769/
+birds2: "general birdsong.wav" by keweldog, http://www.freesound.org/people/keweldog/sounds/223127/
+crickets: "Soft, Chilled Crickets Field Recording" by rayjensen, http://www.freesound.org/people/rayjensen/sounds/202749/
+fire: "Fire Crackling 01.wav" by kingsrow, http://www.freesound.org/people/kingsrow/sounds/181563/
+stream: "rain.ogg" by thammo, http://www.freesound.org/people/thammo/sounds/54958/
+siren: "police.wav" by guitarguy1985, http://www.freesound.org/people/guitarguy1985/sounds/70936/
+typing: "Mechanical Keyboard Typing" by Nmb910, http://www.freesound.org/people/Nmb910/sounds/234923/
+bang_s0..: "fireworks.wav" by soundmary, http://www.freesound.org/people/soundmary/sounds/117617/
+bang_m: "Fireworks July 4, 2012" by daveincamas, http://www.freesound.org/people/daveincamas/sounds/160614/
+bang_l: "Fireworks July 3, 2012" by daveincamas, http://www.freesound.org/people/daveincamas/sounds/160563/
+bang_xl: "fireworks exploding 1.wav" by soundmary, http://www.freesound.org/people/soundmary/sounds/117616/
+step_road0..: "Fotsteg p\xe5 asfalt.wav" by Ryding, http://www.freesound.org/people/Ryding/sounds/94343/
+step_gravel0..: "Fotsteg p\xe5 grus.wav" by Ryding, http://www.freesound.org/people/Ryding/sounds/94344/
+step_wood0..: "footsteps woodland.wav" by soundmary, http://www.freesound.org/people/soundmary/sounds/117630/
+step_floor0..: "Walking on pavement.wav" by JohnsonBrandEditing, http://www.freesound.org/people/JohnsonBrandEditing/sounds/244310/
+laugh0: "Young girl laughing uncontrollably.mp3" by caculo, http://www.freesound.org/people/caculo/sounds/164243/
+laugh1: "laughter.wav" by sagetyrtle, http://www.freesound.org/people/sagetyrtle/sounds/33658/
+laugh2: "laugh.mp3" by smartxxd, http://www.freesound.org/people/smartxxd/sounds/244526/
+laugh3: "Male Laughter.wav" by Eneasz, http://www.freesound.org/people/Eneasz/sounds/119459/
+laugh4: "Laughing Man" by scottemoil, http://www.freesound.org/people/scottemoil/sounds/263775/
+bark0..: "dog.aif" by djym, http://www.freesound.org/people/djym/sounds/144028/
+rooster: "rooster cock-a-doodle-doo" by videog, http://www.freesound.org/people/videog/sounds/149189/
+cow: "Felix Blume - Cows Mooing 1 min" by qubodup, http://www.freesound.org/people/qubodup/sounds/181955/
+sheep: "Sheep_in_field.aiff" by zwier, http://www.freesound.org/people/zwier/sounds/200329/
+bells: "BRNO Petrov bells.mp3" by JAN69, http://www.freesound.org/people/JAN69/sounds/156827/
+horn: "car horn 1 - 9.4.11.wav" by toiletrolltube, http://www.freesound.org/people/toiletrolltube/sounds/179860/
+hornbike: "car sharp horn.wav" by cognito perceptu, http://www.freesound.org/people/cognito%20perceptu/sounds/17124/
+alarm: "Generic Alarm Clock" by Yoyodaman234, http://www.freesound.org/people/Yoyodaman234/sounds/223176/
+bell: "old alarm clock ringing" by tuberatanka, http://www.freesound.org/people/tuberatanka/sounds/102435/
+door: "Door Open and Close - Close Mic.wav" by E-Audio, http://www.freesound.org/people/E-Audio/sounds/118624/
+knock0..: "Knocking.wav" by GodofPH, http://www.freesound.org/people/GodofPH/sounds/114254/
+pour: "Pouring Liquid.wav" by Dvideoguy, http://www.freesound.org/people/Dvideoguy/sounds/207781/
+splash: "Water splash 3.wav" by Adam_N, http://www.freesound.org/people/Adam_N/sounds/164592/
+glass: "002.wav" by gevaroy, http://www.freesound.org/people/gevaroy/sounds/173559/
+click0..: "Mouse Click.wav" by pikachu09, http://www.freesound.org/people/pikachu09/sounds/204612/
+can: "openning can.wav" by Nic3_one, http://www.freesound.org/people/Nic3_one/sounds/166546/
+cheer: "cheering and clapping crowd 2" by AlaskaRobotics, http://www.freesound.org/people/AlaskaRobotics/sounds/221567/

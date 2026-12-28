@@ -1,5 +1,6 @@
 // Sky, sun, clouds, image based light, fog.
 import * as THREE from 'three';
+import {SunLight} from './sunlight.js';
 import {Q,clamp,lerp,sstep} from './core.js';
 export const sunDir=new THREE.Vector3(.5,.6,.3),U={sunDir:{value:sunDir},sunCol:{value:new THREE.Color()},fogCol:{value:new THREE.Color()},time:{value:0},wind:{value:1},night:{value:0},camPos:{value:new THREE.Vector3()},indoor:{value:new THREE.Color(.1,.1,.1)}};
 // one fog for every material: height falloff + sun in-scatter
@@ -59,18 +60,17 @@ export class Env{
     this.sky=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),mk(false));this.sky.frustumCulled=false;this.sky.renderOrder=-10;scene.add(this.sky);
     this.es=new THREE.Scene();const m=new THREE.Mesh(new THREE.SphereGeometry(5,32,24),mk(true));m.material.vertexShader='varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';this.es.add(m);
     this.gnd=new THREE.Mesh(new THREE.CircleGeometry(4.9,32).rotateX(-Math.PI/2).translate(0,-.6,0),new THREE.MeshBasicMaterial({color:0x445522,side:2,fog:false}));this.es.add(this.gnd);
-    this.pm=new THREE.PMREMGenerator(R);this.sun=new THREE.DirectionalLight(0xffffff,3);this.sun.castShadow=true;const s=this.sun.shadow;s.mapSize.set(...[[1024,1024],[2048,2048],[4096,4096],[4096,4096]][Q.level]);this.ext=[45,60,75,90][Q.level];Object.assign(s.camera,{left:-this.ext,right:this.ext,top:this.ext,bottom:-this.ext,near:1,far:520});s.bias=-.00018;s.normalBias=.045;s.radius=2.2;
-    scene.add(this.sun,this.sun.target);this.hemi=new THREE.HemisphereLight(0xffffff,0x3b4425,.0);scene.add(this.hemi);scene.fog=new THREE.FogExp2(0xffffff,.0002);this.last=-99}
+    this.pm=new THREE.PMREMGenerator(R);this.sun=new SunLight(0xffffff,3);this.sun.castShadow=true;const s=this.sun.shadow;s.mapSize.set(...[[1024,1024],[2048,2048],[2048,2048],[4096,4096]][Q.level]);s.camera.near=1;s.camera.far=[90,220,420,560][Q.level];s.nearRange=[22,28,34,40][Q.level];s.bias=-.00012;s.normalBias=.05;s.radius=2;
+    scene.add(this.sun);this.hemi=new THREE.HemisphereLight(0xffffff,0x3b4425,.0);scene.add(this.hemi);scene.fog=new THREE.FogExp2(0xffffff,.0002);this.last=-99}
   /** hour 0..24 -> sun position for ~49N in late May */
   set(hour,force){const dec=.37,lat=.858,ha=(hour-13)/12*Math.PI,sy=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(ha),e=Math.cos(dec)*Math.sin(ha),nn=Math.cos(lat)*Math.sin(dec)-Math.sin(lat)*Math.cos(dec)*Math.cos(ha);
     this.alt=sy;const day=sstep(-.10,.16,sy),gold=sstep(-.12,.05,sy)*(1-sstep(.10,.42,sy)),nt=1-sstep(-.16,.02,sy);U.night.value=nt;this.day=day;U.indoor.value.setRGB(lerp(.03,.13,day),lerp(.026,.122,day),lerp(.023,.11,day));
     if(sy>-.05)sunDir.set(-e,Math.max(sy,.045),-nn).normalize();else sunDir.set(.45,.62,-.5).normalize(); // moon
     const C=(o,a,b,g,n)=>{o.setRGB(...[0,1,2].map(i=>lerp(lerp(n[i],a[i],day),b[i],gold)))};
-    C(this.u.uZen.value,[.085,.215,.52],[.10,.17,.36],0,[.0025,.0045,.012]);C(this.u.uHor.value,[.50,.64,.80],[.88,.52,.30],0,[.010,.015,.030]);C(this.u.uSunC.value,[1.55,1.48,1.36],[1.75,.95,.48],0,[.03,.04,.065]);C(this.u.uGlow.value,[.50,.45,.36],[1.35,.62,.22],0,[.012,.016,.026]);
-    const I=sy>-.05?lerp(1.2,4.6,sstep(0,.45,sy))*sstep(-.05,.06,sy):.55;this.sun.intensity=I;this.sun.color.setRGB(...(sy>-.05?[1,lerp(.60,.955,sstep(0,.5,sy)),lerp(.30,.875,sstep(0,.55,sy))]:[.55,.68,1]));U.sunCol.value.copy(this.sun.color).multiplyScalar(I);
-    this.scene.fog.color.copy(this.u.uHor.value).multiplyScalar(.86).lerp(this.u.uZen.value,.22);this.scene.fog.density=lerp(.00030,.00019,day)+gold*.00016;fogSun.value.copy(this.u.uGlow.value).multiplyScalar(.55);U.fogCol.value.copy(this.scene.fog.color);
+    C(this.u.uZen.value,[.060,.185,.52],[.10,.17,.36],0,[.0025,.0045,.012]);C(this.u.uHor.value,[.50,.64,.80],[.88,.52,.30],0,[.010,.015,.030]);C(this.u.uSunC.value,[1.55,1.48,1.36],[1.75,.95,.48],0,[.03,.04,.065]);C(this.u.uGlow.value,[.50,.45,.36],[1.35,.62,.22],0,[.012,.016,.026]);
+    const I=sy>-.05?lerp(1.9,6.2,sstep(0,.45,sy))*sstep(-.05,.06,sy):.55;this.sun.intensity=I;this.sun.color.setRGB(...(sy>-.05?[1,lerp(.56,.93,sstep(0,.5,sy)),lerp(.24,.80,sstep(0,.55,sy))]:[.55,.68,1]));U.sunCol.value.copy(this.sun.color).multiplyScalar(I);
+    this.scene.fog.color.copy(this.u.uHor.value).multiplyScalar(.86).lerp(this.u.uZen.value,.22);this.scene.fog.density=lerp(.00034,.00022,day)+gold*.00022;fogSun.value.copy(this.u.uGlow.value).multiplyScalar(.95);U.fogCol.value.copy(this.scene.fog.color);
     if(force||Math.abs(hour-this.last)>.12){this.last=hour;this.gnd.material.color.setRGB(.10,.13,.055).multiplyScalar(lerp(.02,1.25,day));const t=this.pm.fromScene(this.es,.02,.1,20);if(this.rt)this.rt.dispose();this.rt=t;this.scene.environment=t.texture}
-    this.scene.environmentIntensity=lerp(3.6,1.12,day)}
-  follow(p,dir){const s=this.sun,e=this.ext,ts=2*e/s.shadow.mapSize.x,cx=p.x+dir.x*e*.55,cz=p.z+dir.z*e*.55;const l=s.shadow.camera;s.position.set(cx,p.y,cz).addScaledVector(sunDir,260);s.target.position.set(cx,p.y,cz);
-    s.updateMatrixWorld();s.target.updateMatrixWorld();const m=new THREE.Matrix4().lookAt(s.position,s.target.position,new THREE.Vector3(0,1,0)),q=new THREE.Vector3(cx,p.y,cz).applyMatrix4(m.clone().invert()),d=new THREE.Vector3(Math.round(q.x/ts)*ts-q.x,Math.round(q.y/ts)*ts-q.y,0).applyMatrix4(m.setPosition(0,0,0));s.position.add(d);s.target.position.add(d)}
+    this.scene.environmentIntensity=lerp(3.6,.92,day)}
+  follow(){this.sun.position.copy(sunDir).multiplyScalar(100);this.sun.updateMatrixWorld()}
 }
