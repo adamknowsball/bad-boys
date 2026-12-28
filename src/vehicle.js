@@ -1,5 +1,6 @@
 // Two-wheeler dynamics: sprung chassis in the pitch plane, two spring/damper wheels, lean + steer, surface grip.
 import * as THREE from 'three';
+import {addDash,MODE_V,MODE_F} from './dash.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {W,keep,inMap,height,surface,collide,collideTrees,clamp,lerp,damp,floors} from './core.js';
 import {WRIST,loadHelmet} from './people.js';
@@ -14,7 +15,7 @@ export class Vehicle{
   constructor(kind,gltf){this.kind=kind;this.s=SPEC[kind];this.root=new THREE.Group();const m=gltf.scene;this.model=m;this.root.add(m);this.n={};m.traverse(o=>{if(o.name)this.n[o.name]=o;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const q=o.material;q.envMapIntensity=.95;if(q.name.startsWith('headlight')){this.hl=q;q.emissiveIntensity=.2}if(q.name.startsWith('tail')){this.tl=q;q.emissiveIntensity=.4}if(q.normalMap)q.normalMap.anisotropy=4}});
     this.rest={};for(const k in this.n){const o=this.n[k];this.rest[k]={p:o.position.clone(),q:o.quaternion.clone()}}
     this.p=new THREE.Vector3();this.yaw=0;this.v=0;this.vs=0;this.vy=0;this.pitch=0;this.w=0;this.lean=0;this.lv=0;this.yr=0;this.steer=0;this.cF=0;this.cR=0;this.dF=0;this.dR=0;this.spinF=0;this.spinR=0;this.gF=this.gR=true;this.airT=0;this.fuel=1;this.rpm=0;this.gear=1;this.thr=0;this.slip=0;this.parked=true;this.fallen=0;this.ev=[];this.rider=false;this.odo=0;this.wheelie=0;
-    this.light=new THREE.SpotLight(0xfff1d6,0,55,.55,.6,1.3);const hd=this.n.head;hd.add(this.light,this.light.target);this.light.target.position.set(10,-1.4,0);this.surf=surface(0,0)}
+    this.light=new THREE.SpotLight(0xfff1d6,0,55,.55,.6,1.3);const hd=this.n.head;hd.add(this.light,this.light.target);this.light.target.position.set(10,-1.4,0);this.surf=surface(0,0);this.md=2;if(kind==='scooter')addDash(this)}
   place(x,z,yaw,y){this.p.set(x,ground(x,z,y),z);this.lv=this.yr=this.slip=this.airT=this.wheelie=this.cF=this.cR=this.dF=this.dR=0;this.gF=this.gR=true;this.yaw=yaw;this.v=this.vs=this.vy=this.w=this.lean=this.steer=0;this.fallen=0;const f=this.fwd();this.pitch=Math.atan2(ground(x+f.x*this.s.a,z+f.z*this.s.a,y)-ground(x-f.x*this.s.b,z-f.z*this.s.b,y),this.s.a+this.s.b);this.visual(0)}
   fwd(){return{x:Math.cos(this.yaw),z:-Math.sin(this.yaw)}}
   get kmh(){return Math.abs(this.v)*3.6}
@@ -39,7 +40,7 @@ export class Vehicle{
     const mx=Math.max(gf-yF-(s.trF-s.sagF)*1.25,gr-yR-(s.trR-s.sagR)*1.25);if(mx>0){this.p.y+=mx;if(this.vy<0)this.vy*=.4}
     const slope=clamp((gf-gr)/(s.a+s.b),-1.6,1.6),sl=Math.atan(slope);
     // longitudinal
-    let Fx=0;const mu=sf.mu*(s.grip||1),v=this.v,av=Math.abs(v);let drive=0;if(pw&&c.throttle>0){const t=av/s.vmax;drive=c.throttle*s.F*(1-Math.pow(clamp(t,0,1),2.6))*(this.shift>0?.25:1)*(c.lean>0?1.25:1)}
+    let Fx=0;const mu=sf.mu*(s.grip||1),v=this.v,av=Math.abs(v);let drive=0;if(pw&&c.throttle>0){const e=this.kind==='scooter',t=av/(s.vmax*(e?MODE_V[this.md]:1));drive=c.throttle*s.F*(e?MODE_F[this.md]:1)*(1-Math.pow(clamp(t,0,1),2.6))*(this.shift>0?.25:1)*(c.lean>0?1.25:1)}
     let br=0;if(c.brake>0){if(v>.25)br=-c.brake*s.brake;else if(v>-1.6)br=-s.m*1.4*c.brake}
     if(c.hand&&av>.2)br-=Math.sign(v)*s.brake*.45;const cap=mu*Fr*1.05;this.slip=damp(this.slip,drive>cap*.98&&this.gR?1:0,8,h);drive=this.gR?Math.min(drive,cap):0;const bc=mu*(Ff+Fr)*.95;br=on?clamp(br,-bc,bc):0;Fx=drive+br;
     const load=clamp((Ff+Fr)/(s.m*G),0,1.5);let ax=Fx/s.m-(on?G*Math.sin(sl)*Math.min(1,load):0)-Math.sign(v)*(on?sf.drag*G*.5*Math.min(1,load)+s.roll*.6:0)-s.air*v*av/s.m;if(!c.throttle&&!c.brake&&on&&av<.4&&Math.abs(slope)<.12){ax=0;this.v*=.96}this.v+=ax*h;
@@ -54,7 +55,7 @@ export class Vehicle{
     // lean follows the turn but softly, and never past about 32 degrees
     const tl=-.56*Math.tanh(Math.atan(this.v*this.yr/G)*.80/.56);const kk=on?34:8;this.lv+=((tl-this.lean)*kk-this.lv*(on?11.5:3))*h;this.lean+=this.lv*h}
   visual(dt){const s=this.s,n=this.n,r=this.rest;this.root.position.copy(this.p);const lay=this.fallen?this.fallen*1.32:0,pk=!this.rider&&!this.fallen?(this.kind==='beta'?-.17:-.09):0;this.root.rotation.set(this.lean+lay+pk,this.yaw,this.pitch,'YZX');if(this.fallen)this.root.position.y+=this.fallen*(this.kind==='beta'?.16:.09);
-    this.spinF-=this.v*dt/s.Rf;this.spinR-=(this.v+(this.slip>.3?this.thr*9*this.slip:0))*dt/s.Rr;n.wheelF.rotation.set(0,0,this.spinF);n.wheelR.rotation.set(0,0,this.spinR);const ax=new THREE.Vector3(-Math.sin(s.rake),Math.cos(s.rake),0);const st=this.rider?this.steer*(1.2-.5*Math.min(1,this.v/10)):.38;n.steer.quaternion.setFromAxisAngle(ax,st);
+    this.spinF-=this.v*dt/s.Rf;this.spinR-=(this.v+(this.slip>.3?this.thr*9*this.slip:0))*dt/s.Rr;n.wheelF.rotation.set(0,0,this.spinF);n.wheelR.rotation.set(0,0,this.spinR);const ax=new THREE.Vector3(-Math.sin(s.rake),Math.cos(s.rake),0);const st=this.rider?this.steer*(1.2-.5*Math.min(1,this.v/10)):.38;n.steer.quaternion.setFromAxisAngle(ax,st);this.dash?.();
     const cF=clamp(this.cF,-s.sagF,s.trF),cR=clamp(this.cR,-s.sagR,s.trR);if(this.kind==='beta'){n.forkLower.position.copy(r.forkLower.p).addScaledVector(ax,cF/Math.cos(s.rake));n.swingR.rotation.z=Math.asin(clamp(cR/(r.wheelR.p.x),-.7,.7))}else{n.swingF.rotation.z=Math.asin(clamp(cF/r.wheelF.p.x,-.7,.7));n.swingR.rotation.z=Math.asin(clamp(cR/r.wheelR.p.x,-.7,.7))}
     if(n.stand)n.stand.visible=!this.rider&&!this.fallen;if(this.tl)this.tl.emissiveIntensity=this.rider?(this.brk?3.2:1.1):.15}
   glow(on){if(on&&!this.gl){this.gl=new THREE.PointLight(0x2a6bff,5,5.5,1.6);this.gl.position.set(0,.10,0);const m=new THREE.Mesh(new THREE.BoxGeometry(.62,.012,.13),new THREE.MeshStandardMaterial({color:0x0a1a40,emissive:0x2a6bff,emissiveIntensity:5}));m.position.set(0,.135,0);this.root.add(this.gl,m)}}
