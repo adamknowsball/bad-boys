@@ -9,7 +9,7 @@ export class Class{
   clear(){for(const k of this.kids)k.root.visible=false;this.t1.root.visible=this.t2.root.visible=false;this.on=0;hud.lesson(null);document.body.classList.remove('cls')}
   start(idx){In.hit.delete('KeyE');document.body.classList.add('cls');this.on=idx;this.fill(idx);this.laugh=0;this.strikes=0;this.cds=[0,0,0,0];this.act=null;this.time=95;this.mode='board';this.tm=4;const P=this.g.pl,s=this.seat(idx);P.mode='sit';P.seat={p:s.p.clone(),yaw:S.classYaw};P.cy=S.classYaw;P.cp=.05;P.body.root.visible=true;P.snap=true;this.done={};
     if(idx===1){hud.line('kov1')}else{hud.line('hud1')}}
-  haha(n,v){sfx.laugh(n,v);const L=[...this.kids].sort(()=>Math.random()-.5).slice(0,n*2);for(const k of L)k.lol=1.6+Math.random()}
+  haha(n,v){sfx.laugh(n,v);const L=[...this.kids].sort(()=>Math.random()-.5).slice(0,n*2);for(const k of L)k.lol=1.6+Math.random();if(Math.random()<.45)setTimeout(()=>hud.chat(Math.random()<.5?'cls':'cls_g',3,7),500)}
   strike(why){this.strikes++;this.act=null;hud.hold(0);sfx.bad();this.g.pl.shake=.4;hud.line(why||(this.idx===1?'kov':'hud')+(1+Math.min(3,this.strikes)));this.mode='look';this.tm=3.2;this.t.mad=3;if(this.strikes>=3)this.end(false)}
   end(ok){const i=this.idx;this.over=2.6;this.res=ok;this.mode='look';if(ok){sfx.good();hud.toast(i===1?'Class clown!':'Legend of 9.B!');this.haha(5,.14)}else hud.toast('Kicked out');this.act=null;hud.hold(0)}
   update(dt){if(!this.idx||!this.t.root.visible)return;const g=this.g,P=g.pl,t=this.t,face=S.classYaw+Math.PI;for(const k of this.kids){if(!k.root.visible)continue;k.lol=Math.max(0,k.lol-dt);const L=k.lol>0;k.talk=L;k.sit(dt,{h:.46,lean:L?.18+Math.sin(k.t*14)*.05:.02,headYaw:Math.sin(k.t*.35+k.ph)*(L?.9:.35),headPitch:L?-.15:.08,write:!L&&k.ph%2?1:0})}

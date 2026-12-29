@@ -1,24 +1,27 @@
 // Real recordings (public/snd, see CREDITS.txt) mixed with WebAudio. A few cartoon noises are synthesised.
 import {clamp,lerp} from './core.js';
-import {LINES} from './lines.js';
 const B={},LOOPS='eng_idle eng_mid eng_high car wind birds birds2 crickets fire stream siren typing'.split(' '),SHOTS='bang_s0 bang_s1 bang_s2 bang_m bang_l bang_xl step_road0 step_road1 step_road2 step_road3 step_gravel0 step_gravel1 step_gravel2 step_wood0 step_wood1 step_wood2 step_floor0 step_floor1 step_floor2 step_floor3 laugh0 laugh1 laugh2 laugh3 laugh4 bark0 bark1 rooster cow sheep bells horn hornbike alarm bell door knock0 knock1 pour splash glass click0 click1 can cheer'.split(' ');
 async function load(n){const r=await fetch(`snd/${n}.mp3`);if(!r.ok)throw Error(n);return C.decodeAudioData(await r.arrayBuffer())}
 /** trim codec padding and overlap the ends so the recording loops without a click */
 function seamless(b,x=.18){const d=b.getChannelData(0),r=b.sampleRate;let a=0,e=d.length-1;while(a<e&&Math.abs(d[a])<.01)a++;while(e>a&&Math.abs(d[e])<.01)e--;a+=r*.01|0;e-=r*.02|0;const n=e-a,f=Math.min(x*r|0,n/3|0),o=C.createBuffer(1,n-f,r),q=o.getChannelData(0);for(let i=0;i<n-f;i++)q[i]=d[a+i];for(let i=0;i<f;i++){const t=i/f;q[i]=d[a+i]*Math.sqrt(t)+d[a+n-f+i]*Math.sqrt(1-t)}return o}
-function loadAll(){for(const n of LOOPS)load(n).then(b=>{B[n]=seamless(b,n.startsWith('eng')?.12:.3);wire(n)}).catch(e=>console.warn('sound',e.message));for(const n of SHOTS)load(n).then(b=>B[n]=b).catch(e=>console.warn('sound',e.message));for(const n in LINES)load('v/'+n).then(b=>B['v/'+n]=b).catch(e=>console.warn('voice',e.message))}
+function loadAll(){for(const n of LOOPS)load(n).then(b=>{B[n]=seamless(b,n.startsWith('eng')?.12:.3);wire(n)}).catch(e=>console.warn('sound',e.message));for(const n of SHOTS)load(n).then(b=>B[n]=b).catch(e=>console.warn('sound',e.message))}
 /** one recording: v volume, r speed, to output node, dl delay */
 function shot(n,v=1,r=1,to=out,dl=0){if(!C||!B[n])return null;const s=C.createBufferSource(),k=g(v,to);s.buffer=B[n];s.playbackRate.value=r;s.connect(k);s.start(C.currentTime+dl);return s}
 const pick=(n,k)=>n+(Math.random()*k|0),vary=(k=.06)=>1+(Math.random()*2-1)*k;
-let vs=null;export function voice(id,d=0){if(!C)return;try{vs?.stop()}catch{}const k=at(d*.6),n=g(1.25*k);if(d>14)n.connect(rev);vs=shot('v/'+id,1,1,n)}
+// speech has its own way to the speakers, louder than the rest; while somebody talks, engine, wind and birds step back
+let vs=null,vT=0,vb=null,duck=null;const VC=new Map();
+function vload(id){let p=VC.get(id);if(p)VC.delete(id);else p=load('v/'+id);VC.set(id,p);p.catch(()=>VC.delete(id));if(VC.size>30)VC.delete(VC.keys().next().value);return p}
+export async function voice(id,d=0){if(!C)return;const t=++vT;try{vs?.stop()}catch{}vs=null;let b;try{b=await vload(id)}catch(e){console.warn('voice',id,e.message);return}if(t!==vT)return;const k=clamp(1/(1+d*.022),.3,1),n=g(k,vb);if(d>16)n.connect(rev);const s=vs=C.createBufferSource();s.buffer=b;s.connect(n);s.start();set(duck.gain,lerp(.75,.38,k),.05);s.onended=()=>{if(t===vT)set(duck.gain,1,.25)}}
+export const hush=()=>{vT++;try{vs?.stop()}catch{}if(duck)set(duck.gain,1,.2)};
 let C,out,noiseB,rev,revG;const N={};
-export const Au={on:false,vol:.8};
+export const Au={on:false,vol:.8,voc:1};
 const rnd=()=>Math.random()*2-1;
 function buf(sec,fn,ch=1){const b=C.createBuffer(ch,Math.ceil(sec*C.sampleRate),C.sampleRate);for(let c=0;c<ch;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=fn(i/C.sampleRate,i,c)}return b}
 const g=(v,to=out)=>{const n=C.createGain();n.gain.value=v;n.connect(to);return n};
 const filt=(type,f,q,to)=>{const n=C.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q;n.connect(to);return n};
 const loop=(b,to,rate=1)=>{const s=C.createBufferSource();s.buffer=b;s.loop=true;s.playbackRate.value=rate;s.connect(to);s.start();return s};
 const set=(p,v,t=.05)=>p.setTargetAtTime(v,C.currentTime,t);
-export function initAudio(){if(C){C.resume();return}C=new (window.AudioContext||window.webkitAudioContext)();const lim=C.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;lim.connect(C.destination);out=C.createGain();out.gain.value=Au.vol;out.connect(lim);noiseB=buf(3,rnd);
+export function initAudio(){if(C){C.resume();return}C=new (window.AudioContext||window.webkitAudioContext)();const lim=C.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;lim.connect(C.destination);out=C.createGain();out.gain.value=Au.vol;duck=C.createGain();out.connect(duck);duck.connect(lim);{const c=C.createDynamicsCompressor();c.threshold.value=-9;c.ratio.value=6;c.attack.value=.004;c.release.value=.12;c.connect(C.destination);vb=C.createGain();vb.gain.value=VG();vb.connect(c)}noiseB=buf(3,rnd);
   // valley echo: a handful of wall reflections with a diffuse tail
   const taps=[.31,.47,.72,.95,1.32,1.7,2.2];rev=C.createConvolver();rev.buffer=buf(3.6,(t,i,c)=>{let v=rnd()*Math.exp(-t*2.1)*.05*(t>.12?1:0);for(const k of taps){const d=t-k*(c?1.04:1);if(d>0&&d<.12)v+=rnd()*Math.exp(-d*46)*Math.exp(-k*1.15)*.55}return v},2);revG=g(.35);rev.connect(revG);
   // two-stroke single: idle, mid and full-throttle recordings blended by engine speed
@@ -29,7 +32,8 @@ export function initAudio(){if(C){C.resume();return}C=new (window.AudioContext||
   N.wind={g:g(0)};N.wind.f=filt('lowpass',900,.4,N.wind.g);N.tyre={g:g(0)};N.tyre.f=filt('lowpass',700,.7,N.tyre.g);loop(noiseB,N.tyre.f,.6);N.skid={g:g(0)};N.skid.f=filt('bandpass',1150,5,N.skid.g);loop(noiseB,N.skid.f,1.3);
 N.stream={g:g(0)};N.stream.f=filt('lowpass',4200,.4,N.stream.g);N.fire={g:g(0)};Au.on=true;Au.ctx=C}
 function wire(n){const k=N[n];if(k)k.s=loop(B[n],k.f||k.g)}
-export const setVol=v=>{Au.vol=v;if(out)set(out.gain,v)};
+const VG=()=>2.2*Au.voc*Math.min(1,Au.vol*1.25);
+export const setVol=(v,voc=Au.voc)=>{Au.vol=v;Au.voc=voc;if(out){set(out.gain,v);set(vb.gain,VG())}};
 const sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 export function engine(kind,rpm,thr,on,shift,loud=1,four=0){if(!C)return;const e=N.eng,m=N.mot;thump(kind==='beta'&&on&&four,rpm,thr,shift,loud);if(kind==='beta'&&on){const hz=four?lerp(17,98,rpm)/four:lerp(30,178,rpm),a=1-sst(42,66,hz),c=sst(112,150,hz),b=(1-a)*(1-c);const L=[['eng_idle',a*.9,hz/32],['eng_mid',b,hz/132],['eng_high',c*1.05,hz/170]];for(const[n,v,r]of L){set(N[n].g.gain,v,.05);if(N[n].s)set(N[n].s.playbackRate,clamp(r,.35,2.4),.04)}set(e.lp.frequency,(four?.42:1)*lerp(1100,9000,clamp(thr*.75+rpm*.35,0,1)),.05);set(e.g.gain,lerp(.20,.62,clamp(thr*.65+rpm*.35,0,1))*(shift?.45:1)*loud,.045)}else set(e.g.gain,0,.08);
   if(kind==='scooter'&&on){for(const[o,h]of m.o)set(o.frequency,(55+rpm*300)*h,.12);set(m.lp.frequency,700+rpm*1500,.2);/* speed sets the level; the throttle only leans on it, slowly, so tapping W does not switch the sound on and off */set(m.g.gain,clamp(rpm*4,0,1)*(.040+rpm*.022+thr*.016),.28)}else set(m.g.gain,0,.18)}

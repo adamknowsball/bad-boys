@@ -21,7 +21,7 @@ There is one map (`public/world/`, 10.8 x 7 km): Záskalie, the gorge, Považsk�
 - Map data © OpenStreetMap contributors (ODbL), via Overture Maps. Elevation: Mapzen terrain tiles on AWS.
 - Bodies: MakeHuman base mesh (CC0). Trees: ez-tree by Dan Greenheck (MIT).
 - Textures: Babylon.js Assets (CC BY 4.0, recoloured), ambientCG photos from the Terrain3D demo (CC0), three.js examples (MIT).
-- Sounds: CC0 freesound recordings picked from the ESC-50 collection, listed in `public/snd/CREDITS.txt`. Voices: computer-generated with Piper (sk_SK lili, CC0 dataset).
+- Sounds: CC0 freesound recordings picked from the ESC-50 collection, listed in `public/snd/CREDITS.txt`. Voices: computer-generated with Supertonic 3 (code MIT, model OpenRAIL-M, Supertone Inc.) and shaped with the WORLD vocoder; no real person is imitated.
 - Engine: three.js (MIT). Fonts: Barlow Condensed and Permanent Marker.
 
 Fan-made. Interiors, people, jobs and pay are made up. Business names in the town only mark real places from the map; none is connected to this game. Not connected to Beta, KuKirin, Fox or any firecracker brand.

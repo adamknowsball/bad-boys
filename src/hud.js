@@ -1,6 +1,6 @@
 // DOM side of the game: HUD, menus, minimap, input devices.
 import {drawDash} from './dash.js';
-import {W,clamp} from './core.js';import {sfx,voice} from './audio.js';import {LINES,NAME} from './lines.js';
+import {W,clamp} from './core.js';import {sfx,voice} from './audio.js';import {LINES,NAME} from './lines.js';import LEN from './linelen.json';
 export const $=s=>document.querySelector(s);const esc=s=>String(s).replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;');
 export const In={k:new Set(),hit:new Set(),mx:0,my:0,wheel:0,ax:0,ay:0,pad:null,touch:false,lock:false,last:0};
 export const down=(...c)=>c.some(q=>In.k.has(q)),hit=c=>In.hit.has(c);
@@ -18,8 +18,10 @@ export const hud={
   stat(h,rep,heat,money=0){set($('#cash'),money.toFixed(money%1?2:0).replace('.',',')+' €');const m=Math.floor(h*60)%1440;set($('#clock'),String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));set($('#rep'),rep+' street cred');set($('#heat'),heat>.15?'POLICE '+'●'.repeat(Math.ceil(heat))+'○'.repeat(Math.max(0,3-Math.ceil(heat))):'')},
   prompt(t){set($('#prompt'),t?`<kbd>${In.touch?'Use':'E'}</kbd>${esc(t)}`:'')},
   say(who,t,sec=3.2){const e=$('#sub');set(e,who?`<b>${esc(who)}:</b> ${esc(t)}`:esc(t));clearTimeout(this.st);this.st=setTimeout(()=>set(e,''),sec*1000)},
-  /** a person speaks a Slovak line from lines.js; d = distance to the listener */
-  line(id,d=0){const[w,t]=LINES[id];const len=Math.max(2.4,t.length*.075+1);this.say(NAME[w],t,len);voice(id,d);return len},
+  /** a person speaks one of the variants of a Slovak line from lines.js; d = distance to the listener. Returns the seconds it takes */
+  line(id,d=0){const L=LINES[id],n=L.length-1,W=this.lw??={};let i=Math.random()*n|0;if(n>1&&i===W[id])i=(i+1+(Math.random()*(n-1)|0))%n;W[id]=i;const k=id+'_'+i,len=LEN[k]||2.5;this.say(NAME[L[0]],L[i+1].slice(2),Math.max(2.2,len+.7));voice(k,d);this.tk=performance.now()+len*1000+400;return len},
+  /** small talk: only when nobody is speaking and the last remark was a while ago */
+  chat(id,d=0,gap=9){const t=performance.now();if(t<(this.tk||0)||t<(this.ch||0))return false;this.ch=t+gap*1000;this.line(id,d);return true},
   cash(n,why=''){const e=$('#pay');e.textContent=(n>0?'+':'−')+Math.abs(n)+' € '+why;e.className=n>0?'up':'dn';clearTimeout(this.ct);this.ct=setTimeout(()=>e.className='',2600)},
   toast(t,sec=2.4){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(this.tt);this.tt=setTimeout(()=>e.classList.remove('on'),sec*1000)},
   items(bag,sel,D){const e=$('#items');set(e,bag.map((b,i)=>`<div class="${i===sel?'on':''}" data-i="${i}"><u>${i+1}</u>${D[b.id].tag?`<span class="cr" style="--c:${D[b.id].col};--h:${(.55+D[b.id].bang*.45).toFixed(2)}"><b>${D[b.id].tag}</b></span>`:D[b.id].i}<em>${b.n}</em></div>`).join(''))},
