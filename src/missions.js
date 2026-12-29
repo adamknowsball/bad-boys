@@ -1,5 +1,5 @@
 // Things to do around the village once the backpack is ready.
-import * as THREE from 'three';
+import * as THREE from 'three';import {impact} from './blast.js';
 import {W,clamp,height,forest,paved,waterD,boxesNear,addBox} from './core.js';import {V as Vil,inVil} from './village.js';import {S} from './sites.js';import {G,around,nearest} from './nav.js';import {Person} from './people.js';import {Car} from './npc.js';import {hud,hit} from './hud.js';import {sfx,music} from './audio.js';import {U} from './env.js';import {ramps} from './vehicle.js';
 const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export {ITEMS} from './shop.js';import {ITEMS,Shop} from './shop.js';import {Bins} from './bins.js';
@@ -28,14 +28,13 @@ export class Missions{
   add(id,k=1,say){const m=this.by[id];if(m.done||this.g.stage!=='free')return;m.c=Math.min(m.n,m.c+k);sfx.good();if(m.c>=m.n){m.done=true;const r={fire:500,party:200,fuel:200,echo:150}[id]||120;this.g.rep+=r;hud.toast(`${m.t}\n+${r} street cred`,3.4);Shop.earn({fire:100,party:40,fuel:40,echo:30,jump:30}[id]||25,'from the crew');this.g.pl.cheerT=1.8;this.g.save();if(this.sel===m)this.sel=this.L.find(q=>!q.done&&(q.id!=='fire'||this.count()>=6))||this.L[9]}else hud.toast(`${m.c} / ${m.n}`,1.2)}
   count(){return this.L.filter(m=>m.done).length}
   /** a firecracker of item it went off at p */
-  boom(p,it='micro'){const g=this.g,pw=ITEMS[it].bang,d=p.distanceTo(g.cam.position),inG=Math.hypot(p.x+450,(p.z+440))<235,foot=g.pl.mode==='foot',pd=p.distanceTo(g.pl.p);const r=V3(1,0,0).applyQuaternion(g.cam.quaternion),q=p.clone().sub(g.cam.position).normalize();sfx.bang(d,q.dot(r),inG?1:0,pw);const R=8+pw*20;if(d<R)g.pl.shake=Math.max(g.pl.shake,(1.15-d/R)*(.45+pw*.7));if(pd<1.2+pw*2.4&&foot)g.post.u.hurt.value=1;
-    if(foot&&pw>.5&&pd<1.2+pw*2.6){const P=g.pl,k=V3(P.p.x-p.x,0,P.p.z-p.z).normalize().multiplyScalar(2+pw*4);P.mode='fall';P.ft=0;P.fv=V3(k.x,2.4+pw*2,k.z);P.p.y+=.6;hud.line('crash')}
+  boom(p,it='micro'){const g=this.g,pw=ITEMS[it].bang,d=p.distanceTo(g.cam.position),inG=Math.hypot(p.x+450,(p.z+440))<235;impact(g,p,pw,{echo:inG?1:0,sky:it==='rocket',say:()=>hud.line('crash')});
     if(it!=='rocket'){const n=this.B.blast(p,pw,d);if(n){this.add('bins',n);if(!this.sb){this.sb=1;setTimeout(()=>hud.line('bins'),1300)}}}
-    if(it!=='rocket'&&pw>.5&&D(this.mayor.p,p)<6+pw*9&&!(this.al>0)){this.al=5;sfx.caralarm(D(this.mayor.p,g.pl.p))}if(inG)this.add('echo');const n=g.town.near(p.x,p.z,20+pw*55);for(const f of n){f.angry=4;g.town.shout(f,'bang',hud)}if(!inG)g.addHeat((n.length?.6:Vil.near(p.x,p.z).length?.34:.05)*(.4+pw*1.1))}
+    if(inG)this.add('echo');const n=g.town.near(p.x,p.z,20+pw*55);for(const f of n){f.angry=4;g.town.shout(f,'bang',hud)}if(!inG)g.addHeat((n.length?.6:Vil.near(p.x,p.z).length?.34:.05)*(.4+pw*1.1))}
   hitWall(kind,p,t){const o=this.office;if(kind==='roll'&&D(p,o)<22){this.add('paper');this.g.addHeat(.12)}if(kind==='egg'&&t){this.add('eggs');this.g.addHeat(.16)}}
   targets(kind){return kind==='egg'?[{p:this.mayor.p.clone().add(V3(0,.7,0)),r:1.65},{p:this.mayor.p.clone().add(V3(Math.cos(this.mayor.yaw)*1.4,.6,-Math.sin(this.mayor.yaw)*1.4)),r:1.2},{p:this.mayor.p.clone().sub(V3(Math.cos(this.mayor.yaw)*1.4,-.6,-Math.sin(this.mayor.yaw)*1.4)),r:1.2}]:null}
   crowd(dt,p,show,act){p.root.visible=show&&D(p.p,this.g.pl.p)<140;if(!p.root.visible)return;p.p.y=height(p.p.x,p.p.z);p.root.position.copy(p.p);const y=Math.atan2(this.g.pl.p.x-p.p.x,this.g.pl.p.z-p.p.z);p.root.rotation.y=y;act?p.gesture(dt,act):p.move(dt,0)}
-  update(dt){const g=this.g,P=g.pl,p=P.p,by=this.by,foot=P.mode==='foot',free=g.stage==='free';
+  update(dt){const g=this.g,P=g.pl,p=P.p,by=this.by,foot=P.mode==='foot',free=g.stage==='free';if(this.mayor.jolt>0){this.mayor.pose();this.mayor.rock(dt)}
     this.B.update(dt,p);this.al=(this.al||0)-dt;
     // friends
     const f=by.fuel;this.crowd(dt,this.matus,free,f.done?'cheer':'');if(free&&foot&&!f.done&&D(this.matus.p,p)<2.6){if(g.has('gas')){g.prompt='Pour gasoline into Matúš’s car';if(hit('KeyE')){g.use('gas');sfx.pour();hud.line('mat1');this.add('fuel')}}else{g.prompt=null;if(!(this.mt>0)){this.mt=7;hud.line('mat2')}}}this.mt=(this.mt||0)-dt;

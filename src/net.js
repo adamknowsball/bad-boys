@@ -1,6 +1,6 @@
 // Playing with friends: one player opens a room, the others join with its code. The game data goes straight from
 // browser to browser (WebRTC); the free PeerJS service only introduces them to each other.
-import * as THREE from 'three';
+import * as THREE from 'three';import {impact} from './blast.js';
 import {clamp,lerp,angDiff,inMap,height} from './core.js';import {Person,helmet} from './people.js';import {remoteVehicle} from './vehicle.js';import {hud,panel,$} from './hud.js';import {ITEMS} from './shop.js';import {sfx} from './audio.js';import {paint,PAINTS} from './paint.js';
 const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),VER=2,MAX=8,PRE='badboys-valley-'+VER+'-',ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',qs=new URLSearchParams(location.search);
 const TOP=['#2f6fb0','#3c8a4e','#c9822b','#7a4fa0','#b8433a','#2c8a8a','#8a8f98','#c24f86'],MODE=['foot','ride','fall','sit','lie'];
@@ -58,7 +58,7 @@ export const net={on:false,host:false,L:new Map(),C:new Map(),msg:'',
   throwing(i,o,v){if(this.on)this.cast({t:'x',i,o:o.toArray(),v:v.toArray()})},
   thrown(r,m){const s=this.shot(m),I=Object.hasOwn(ITEMS,s.i)?ITEMS[s.i]:null;if(!I||!I.bang&&!['egg','roll'].includes(s.i))return;const o=V3(...s.o),g=this.g;if(o.distanceTo(g.cam.position)>700)return;const rk=s.i==='rocket';g.fx.throwIt(rk?'rocket':I.bang?'fire':s.i,o,V3(...s.v),(p,w)=>{if(w==='boom')this.boom(p,s.i)},I.bang?{bang:I.bang,col:I.col,bins:rk?null:g.ms.B}:{})},
   /** a friend's firecracker: loud and it can knock you over, but the police do not blame you */
-  boom(p,i){const g=this.g,pw=ITEMS[i].bang,P=g.pl,d=p.distanceTo(g.cam.position),pd=p.distanceTo(P.p),q=p.clone().sub(g.cam.position).normalize();sfx.bang(d,q.dot(V3(1,0,0).applyQuaternion(g.cam.quaternion)),0,pw);const R=8+pw*20;if(d<R)P.shake=Math.max(P.shake,(1.15-d/R)*(.45+pw*.7));if(P.mode==='foot'&&!P.room&&pw>.5&&pd<1.2+pw*2.6){const k=V3(P.p.x-p.x,0,P.p.z-p.z).normalize().multiplyScalar(2+pw*4);P.mode='fall';P.ft=0;P.fv=V3(k.x,2.4+pw*2,k.z);P.p.y+=.6}if(i!=='rocket')g.ms.B.blast(p,pw,d)},
+  boom(p,i){const g=this.g,pw=ITEMS[i].bang,d=p.distanceTo(g.cam.position);impact(g,p,pw,{sky:i==='rocket'});if(i!=='rocket')g.ms.B.blast(p,pw,d)},
   honk(){if(this.on)this.cast({t:'h'})},
   horn(r){if(r.on&&r.d<160)sfx.horn(r.on.kind)},
   visit(r){const g=this.g,s=r.S.at(-1);if(!s||!inMap(s.x,s.z,20)||['wake','lesson1','lesson2'].includes(g.stage))return;g.fadeTo(()=>{const P=g.pl,v=P.v;if(v){v.place(s.x+2.5,s.z+1.5,v.yaw);v.v=0}else{P.mode='foot';P.place(V3(s.x+1.6,height(s.x+1.6,s.z+1),s.z+1),P.yaw)}})},

@@ -1,5 +1,5 @@
 // Work and friends in Považská Bystrica. Same interface as Missions, so the HUD, map and saves treat both alike.
-import * as THREE from 'three';
+import * as THREE from 'three';import {impact} from './blast.js';
 import {keep,height,paved,waterD,boxesNear,surface} from './core.js';import {V as Vil,inVil} from './village.js';import {S} from './sites.js';import {G,around,nearest,route} from './nav.js';import {Person} from './people.js';import {hud,hit,down} from './hud.js';import {sfx} from './audio.js';import {ITEMS,Shop} from './shop.js';import {Bins} from './bins.js';import {U} from './env.js';
 const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const mm=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
@@ -9,7 +9,7 @@ export function curb(x,z,o=3.4){const free=(X,Z)=>!Vil.inside(X,Z,.9)&&waterD(X,
 const AGAIN=['race','kebab','lake'];
 export class Jobs{
   constructor(g){this.g=g;const sc=g.scene;this.act=null;this.rest={};this.mt=0;this.fd=1e9;this.lit=false;
-    const bl=[];for(const b of Vil.wheelie){if(bl.length>=110)break;if(!inVil(b.x,b.z)&&paved(b.x,b.z)>.5&&!bl.some(q=>D(q,b)<45))bl.push(b)}this.B=new Bins(sc,bl,g.fx);
+    const bl=[];const near=b=>Math.hypot(b.x+4800,b.z-1700);for(const b of[...Vil.wheelie].sort((a,b)=>near(a)-near(b))){if(bl.length>=240)break;if(!inVil(b.x,b.z)&&paved(b.x,b.z)>.5&&!bl.some(q=>D(q,b)<45))bl.push(b)}this.B=new Bins(sc,bl,g.fx);
     const at=(x,z,o)=>curb(x,z,o),who=(kind,c,p)=>{const q=new Person(kind,c);q.p=p.clone();q.root.visible=false;sc.add(q.root);return q};
     const P=this.P={pizza:at(-5178,2156),bread:at(-6021,1590),kauf:at(-4688,2248),wash:at(-4530,1888),moto:at(-3963,1556),station:at(-5979,1536),dk:at(-5938,1678),kino:at(-4710,2293),kebab:at(-5330,2328),meat:at(-8290,-3490),lake:at(-8316,-2942)};
     // the footpath up the hill ends at the walls
@@ -58,8 +58,7 @@ export class Jobs{
   begin(m){const g=this.g;if(m.from&&g.hour<m.from&&g.hour>5){hud.say('',`Come back after ${m.from}:00.`,3);if(m.film){g.fadeTo(()=>{g.hour=m.from+.1;g.env.set(g.hour,true)})}return}if(m.cost&&g.money<m.cost)return hud.say('',`You need ${m.cost} € for this. Do a paid job first.`,4);if(m.cost)Shop.earn(-m.cost,m.film?'tickets':'kebabs');hud.line(m.start);sfx.good();const S=m.steps();this.sel=m;g.rtT=0;this.act={m,S,i:0,t:m.time?.()||0,h:0};if(!S.length)return this.finish(true)}
   finish(ok,why){const a=this.act,m=a.m,g=this.g;this.act=null;this.push=null;hud.hold(0);for(const t of this.tr)if(!ok)t.visible=false;if(!ok){sfx.bad();hud.toast(`${m.t}\n${why||'Too slow'}`,3);this.rest[m.id]=2;return}m.c++;m.done=true;const rep=m.rep||40;g.rep+=rep;hud.toast(`${m.t}\n+${rep} street cred`,3.2);if(m.pay)Shop.earn(m.pay,m.bet?'from the bet':m.friend?'from the crew':'wages');if(m.end)setTimeout(()=>hud.line(m.end),a.S.length?300:7200);g.pl.cheerT=1.8;this.rest[m.id]=m.friend?20:6;g.save();
     if(m.film)g.fadeTo(()=>{g.hour=21.2;g.env.set(g.hour,true)},1.1);this.sel=null;for(const t of this.tr)setTimeout(()=>{if(!this.act)t.visible=false},9000)}
-  boom(p,it='micro'){const g=this.g,pw=ITEMS[it].bang,d=p.distanceTo(g.cam.position),pd=p.distanceTo(g.pl.p),foot=g.pl.mode==='foot',r=V3(1,0,0).applyQuaternion(g.cam.quaternion),q=p.clone().sub(g.cam.position).normalize(),under=(Vil.piers||[]).some(k=>Math.hypot(k.x-p.x,k.z-p.z)<40);sfx.bang(d,q.dot(r),under?.7:0,pw);const R=8+pw*20;if(d<R)g.pl.shake=Math.max(g.pl.shake,(1.15-d/R)*(.45+pw*.7));if(pd<1.2+pw*2.4&&foot)g.post.u.hurt.value=1;
-    if(foot&&pw>.5&&pd<1.2+pw*2.6){const P=g.pl,k=V3(P.p.x-p.x,0,P.p.z-p.z).normalize().multiplyScalar(2+pw*4);P.mode='fall';P.ft=0;P.fv=V3(k.x,2.4+pw*2,k.z);P.p.y+=.6;hud.line('crash')}if(it!=='rocket')this.B.blast(p,pw,d);const n=g.town.near(p.x,p.z,20+pw*55);for(const f of n){f.angry=4;g.town.shout(f,'bang',hud)}g.addHeat((n.length?.6:Vil.near(p.x,p.z).length?.34:.05)*(.4+pw*1.1))}
+  boom(p,it='micro'){const g=this.g,pw=ITEMS[it].bang,d=p.distanceTo(g.cam.position),under=(Vil.piers||[]).some(k=>Math.hypot(k.x-p.x,k.z-p.z)<40);impact(g,p,pw,{echo:under?.7:0,sky:it==='rocket',say:()=>hud.line('crash')});if(it!=='rocket')this.B.blast(p,pw,d);const n=g.town.near(p.x,p.z,20+pw*55);for(const f of n){f.angry=4;g.town.shout(f,'bang',hud)}g.addHeat((n.length?.6:Vil.near(p.x,p.z).length?.34:.05)*(.4+pw*1.1))}
   hitWall(kind){if(kind==='roll'||kind==='egg')this.g.addHeat(.08)}
   targets(){return null}
   ride(){}

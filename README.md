@@ -27,3 +27,5 @@ There is one map (`public/world/`, 10.8 x 7 km): Záskalie, the gorge, Považsk�
 Fan-made. Interiors, people, jobs and pay are made up. Business names in the town only mark real places from the map; none is connected to this game. Not connected to Beta, KuKirin, Fox or any firecracker brand.
 
 Update 5: `src/bikeshop.js` is Bum Bike, the made-up shop in town (plot in `SHOP`, `src/homesite.js`), `src/paint.js` resprays bikes, and `CARS_ON_MAIN` in `src/npc.js` switches traffic on the main roads on or off.
+
+Explosions live in `src/blast.js` (look and force). Their flipbook is a 3D fire simulation: `python3 tools/bake_blast.py 120` writes `public/fx/`.

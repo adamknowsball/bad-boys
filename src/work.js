@@ -1,5 +1,5 @@
 // Both job lists on the one map: the village pranks and the paid jobs and friends in town.
-import {inTown} from './core.js';import {Missions} from './missions.js';import {Jobs} from './jobs.js';
+import {inTown} from './core.js';import {Missions} from './missions.js';import {Jobs} from './jobs.js';import {ITEMS} from './shop.js';
 export class Work{
   constructor(g,proto){this.v=new Missions(g,proto);this.t=new Jobs(g);this.g=g;this.cur=this.v;this.L=[...this.v.L,...this.t.L];this.by={...this.v.by,...this.t.by}}
   of(m){return this.t.L.includes(m)?this.t:this.v}
@@ -7,7 +7,8 @@ export class Work{
   get act(){return this.t.act}
   get sel(){return this.cur.sel}
   set sel(m){this.cur=this.of(m);if(this.cur===this.v)this.t.sel=null;this.cur.sel=m}
-  get B(){return(inTown(this.g.pl.p.x)?this.t:this.v).B}
+  /** the bins of both lists, because the valley between them has some of each */
+  B={near:(...a)=>this.t.B.near(...a)||this.v.B.near(...a),aim:(...a)=>this.t.B.aim(...a)||this.v.B.aim(...a),blast:(...a)=>this.t.B.blast(...a)+this.v.B.blast(...a)};
   get fd(){return this.v.fd}
   set lit(v){this.v.lit=v}
   reset(){this.v.B.reset();this.t.B.reset()}
@@ -16,7 +17,7 @@ export class Work{
   setCar(c){this.t.setCar(c)}
   goal(){return this.town?this.t.goal():null}
   pos(m,p){return m?this.of(m).pos(m,p):null}
-  boom(p,id){(inTown(p.x)?this.t:this.v).boom(p,id)}
+  boom(p,id){const o=inTown(p.x)?[this.t,this.v]:[this.v,this.t];o[0].boom(p,id);if(id!=='rocket')o[1].B.blast(p,ITEMS[id].bang,p.distanceTo(this.g.cam.position))}
   hitWall(...a){(inTown(this.g.pl.p.x)?this.t:this.v).hitWall(...a)}
   targets(k){return this.v.targets(k)}
   offer(P){return this.t.offer(P)}
