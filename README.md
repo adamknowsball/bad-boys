@@ -33,3 +33,9 @@ Explosions live in `src/blast.js` (look and force). Their flipbook is a 3D fire 
 ## Bikes
 
 Every bike and scooter is one entry in `SPEC` (`src/vehicle.js`) plus `public/models/<id>.glb` and `pic_<id>.webp`. The player has two places, `beta` (petrol) and `scooter` (electric); `Vehicle.dress(id)` puts a model on one of them. `game.own` lists the models owned, `game.cur` the one in each place, `game.ups` the fittings per model. Models come from `tools/blender/{beta,moto,scooter}.py`, pictures from `thumbs.py`. Add new ids at the end of `SPEC` or raise `VER` in `src/net.js`, because players send each other the index.
+
+## Looks, admin and school
+
+- `src/style.js` is the customization studio, `src/paint.js` holds the colours, patterns and finishes and dresses bikes (`dressBike`) and riders (`dressRider`). Looks are saved in `game.sty` (per model) and `game.fit` (rider) and are sent to friends.
+- `src/admin.js` is the F4 menu. Only a salted hash of the password is stored (`src/adminkey.json`). Change it with `printf '%s' 'new password' | node tools/admin-password.mjs`, then build. It all runs in the player's browser, so it keeps players out but is not real security.
+- `src/school.js`: 16 classroom pranks (4 a day), corridor pranks in the break, and a second lesson that rotates between history, PE and chemistry.

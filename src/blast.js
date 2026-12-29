@@ -1,7 +1,7 @@
 // Explosions: fireball, smoke cloud, dust ring, burning bits and the force that hits everything around.
 // The fire and smoke are a real 3D simulation, baked to a flipbook by tools/bake_blast.py with the light from six sides,
 // so the cloud is lit by the sun wherever it stands.
-import * as THREE from 'three';
+import * as THREE from 'three';import {CH} from './vehicle.js';
 import {Q,W,clamp,lerp,castBoxes,height,forest,surface,img,pixels,progress} from './core.js';
 import {U} from './env.js';import {ground} from './vehicle.js';import {sfx} from './audio.js';
 const gray=new THREE.Color(),F=6,S=256,MAXP=[260,420,640,800],V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),R=()=>Math.random()-.5,rnd=(a,b)=>a+Math.random()*(b-a);
@@ -67,7 +67,7 @@ export class Blast{
 }
 /** what the blast wave does to the player, the bikes, the traffic and people walking by. Returns how hard it hit the player, 0..1 */
 export function impact(g,p,pw,o={}){const P=g.pl,d=p.distanceTo(g.cam.position),pd=p.distanceTo(V(P.p.x,P.p.y+.8,P.p.z)),A=reach(pw),r=V(1,0,0).applyQuaternion(g.cam.quaternion),q=p.clone().sub(g.cam.position).normalize();sfx.bang(d,q.dot(r),o.echo||0,pw);
-  const far=16+pw*pw*70;if(d<far)P.shake=Math.max(P.shake,Math.min(2,(1-d/far)*(.55+pw*1.5)));let f=clamp(1-pd/A,0,1);if(f>0&&castBoxes(p.x,p.y+.4,p.z,P.p.x,P.p.y+1,P.p.z,.02)<.98)f*=.25;if(P.room)f=0;
+  const far=16+pw*pw*70;if(d<far)P.shake=Math.max(P.shake,Math.min(2,(1-d/far)*(.55+pw*1.5)));let f=clamp(1-pd/A,0,1);if(f>0&&castBoxes(p.x,p.y+.4,p.z,P.p.x,P.p.y+1,P.p.z,.02)<.98)f*=.25;if(P.room||CH.god||P.fly)f=0;
   if(o.sky)return 0;
   if(f>.08&&P.mode!=='sit'){g.post.u.hurt.value=Math.max(g.post.u.hurt.value,Math.min(1,.3+f*pw*1.4));if(pw>.5)sfx.ears(f*pw)}
   if(pw>.5&&(P.mode==='foot'||P.mode==='ride')){const k=V(P.p.x-p.x,0,P.p.z-p.z);if(k.lengthSq()<.01)k.set(1,0,0);k.normalize();const hard=f*(.35+pw);

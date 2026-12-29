@@ -1,7 +1,7 @@
 // Everything people say, in Slovak. tools/voices.py speaks each variant into public/snd/v/<id>_<n>.mp3 and measures it.
 // id: [who, 'mood|text', 'mood|text', ...]; the game picks one variant and never the same one twice in a row.
 // moods: n normal, h happy, a angry, s shouting, f frightened, w whispering, d tired or sad, l laughing, t teasing, p in pain
-export const NAME={mum:'Mama',you:'Ja',kov:'Pani Kováčová',hud:'Pán Hudák',jano:'Dedo Jano',sused:'Sused',suseda:'Suseda',vodic:'Vodič',policajt:'Policajt',skolnik:'Školník',matus:'Matúš',nina:'Nina',pizza:'Šéf pizzerie',pekar:'Pekár',vedu:'Vedúca',umyv:'Majster',mech:'Mechanik',maso:'Mäsiar',zak:'Zákazník',ziak:'Spolužiak',ziacka:'Spolužiačka',chlapec:'Chlapec',dievca:'Dievča'};
+export const NAME={mum:'Mama',you:'Ja',kov:'Pani Kováčová',hud:'Pán Hudák',jano:'Dedo Jano',sused:'Sused',suseda:'Suseda',vodic:'Vodič',policajt:'Policajt',skolnik:'Školník',matus:'Matúš',nina:'Nina',pizza:'Šéf pizzerie',pekar:'Pekár',vedu:'Vedúca',umyv:'Majster',mech:'Mechanik',maso:'Mäsiar',zak:'Zákazník',ziak:'Spolužiak',ziacka:'Spolužiačka',chlapec:'Chlapec',dievca:'Dievča',tel:'Telocvikár'};
 export const LINES={
   wake:['you','d|Ešte päť minút... Nie. Dnes bude dobrý deň.','d|Och, už je ráno? Veď som si práve ľahol.','a|Ticho, ty hlúpy budík!','d|Škola. Zase. Prečo nie je sobota?'],
   mum1:['mum','h|Dobré ráno! Rovno do školy, prilbu na hlavu a dnes žiadne problémy. Sľubuješ?','n|Tak si konečne hore! Raňajky sú na stole. A dnes nechcem počuť, že volali zo školy. Jasné?','a|Dobré ráno. Suseda mi včera všetko povedala. Ešte jeden výbuch a motorka ide do predaja! Rozumieš?','h|Dobré ráno, zlatko! Ako si sa vyspal? Dnes sa už naozaj správaj slušne, dobre?'],
@@ -20,6 +20,17 @@ export const LINES={
   hud5:['hud','f|To bola... to bola stolička!','a|Kto sa smeje? To nebolo smiešne!','f|Ja som to nebol! Prisahám!'],
   hud6:['hud','n|Tak. Všetci si otvorte stranu štyridsaťosem.','n|Dobre, kde sme to skončili? Aha, Svätopluk.'],
   hud7:['hud','s|Čo robíš mimo lavice?!','a|Kam si sa vybral, mladý pán?','s|Sadni si! Okamžite!'],
+  kov_q:['kov','a|Ty tam vzadu! Odpovedz mi na otázku.','n|Tak, a teraz nám to povie náš vtipálek.','t|Keď si taký múdry, tak poď. Koľko to je?'],
+  kov_ok:['kov','h|Správne. No toto, ty niečo vieš!','n|Správne. To ma naozaj prekvapuje.'],
+  kov_no:['kov','a|Zle! Sadni si. Päť!','d|Nie. Nie, to naozaj nie je dobre.'],
+  you_j:['you','t|Neviem, pani učiteľka, ale som hladný!','l|To je ľahké. Štyridsaťdva a jedna pizza!','n|Môžem zavolať kamarátovi?'],
+  hud_c:['hud','n|Dnes máme pokus. Nič nemiešajte, kým nepoviem!','a|Chémia nie je hračka! Ruky preč od skúmaviek!'],
+  hud_m:['hud','f|Prečo to bublá? Kto to tam nalial?','a|Počkať. Čo to tam tak syčí?'],
+  hud_b:['hud','f|Moje obočie! Kde je moje obočie?!','s|Všetci von! Okamžite všetci von!'],
+  tel1:['tel','s|Dnes hráme vybíjanú! Pripraviť sa a ideme!','s|Vybíjaná! Kto prehrá, robí dvadsať klikov!'],
+  tel2:['tel','h|Výborne! Taký hod som ešte nevidel!','h|Paráda! Zajtra ideš do školského tímu!'],
+  tel3:['tel','a|Koniec! Dvadsať klikov, šup šup!','d|To bolo slabé. Dvadsať klikov.'],
+  sk_see:['skolnik','s|Hej! Čo to tu stváraš?!','a|Mám ťa! Tentoraz ti to neprejde!','s|Stoj! Ruky preč od toho!'],
   cls:['ziak','l|Haha! Ja nemôžem! On je blázon!','w|Pozor, pozor, otáča sa!','l|Haha, to bolo najlepšie!','t|Ešte raz! Sprav to ešte raz!'],
   cls_g:['ziacka','l|Haha, prestaň, bolí ma brucho!','w|Psst! Ona ťa uvidí!','h|Si normálny? To bolo super!','t|Na toto nemáš odvahu.'],
   free:['you','h|Desať minút po jednej. Konečne sloboda!','s|Koniec! Ide sa jazdiť!','h|Prežil som to. Teraz začína skutočný deň.'],

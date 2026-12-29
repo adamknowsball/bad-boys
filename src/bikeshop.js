@@ -7,10 +7,10 @@ import {Geo,C,board} from './geo.js';
 import {S,wall,wn,room,floorArea,plate,table} from './sites.js';
 import {remoteVehicle} from './vehicle.js';
 import {helmet,Person} from './people.js';
-import {paintable,sprayed,setPaint} from './paint.js';
+import {dressBike,oldLook} from './paint.js';
 const DK=C('#1d1e21'),OR=C('#ff7a1c'),ST=[.62,.63,.65],H=3.7;
 /** many standing bikes as one mesh per material. list: [kind, paint, matrix] */
-function display(par,list){const by=new Map();for(const[kind,pt,mx]of list){const v=remoteVehicle(kind).still();v.root.updateWorldMatrix(true,true);v.root.traverse(o=>{if(!o.isMesh||!o.visible)return;const m=o.material,k=m.name+kind+(paintable(m.name)?pt:'');let e=by.get(k);if(!e){let q=m;if(pt&&paintable(m.name)){q=sprayed(m);setPaint(q,pt)}by.set(k,e={m:q,L:[]})}
+function display(par,list){const by=new Map();for(const[kind,pt,mx]of list){const v=remoteVehicle(kind).still();if(pt)dressBike(v,oldLook(['#'+pt]));v.root.updateWorldMatrix(true,true);v.root.traverse(o=>{if(!o.isMesh||!o.visible)return;const m=o.material,k=m.name+kind+(m.userData.paint?m.uuid:'');let e=by.get(k);if(!e)by.set(k,e={m,L:[]});
       let g=o.geometry.clone();for(const a in g.attributes)if(!['position','normal','uv'].includes(a))g.deleteAttribute(a);if(!g.attributes.uv)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));if(g.index)g=g.toNonIndexed();for(const a in g.attributes){const t=g.attributes[a];if(!(t.array instanceof Float32Array)||t.isInterleavedBufferAttribute){const f=new Float32Array(t.count*t.itemSize);for(let i=0;i<t.count;i++)for(let j=0;j<t.itemSize;j++)f[i*t.itemSize+j]=t.getComponent(i,j);g.setAttribute(a,new THREE.BufferAttribute(f,t.itemSize))}}
       e.L.push(g.applyMatrix4(o.matrixWorld).applyMatrix4(mx))})}
   for(const{m,L}of by.values()){const o=new THREE.Mesh(mergeGeometries(L),m);o.receiveShadow=true;par.add(o)}}
