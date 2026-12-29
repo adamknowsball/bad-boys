@@ -28,5 +28,5 @@ export function addDash(v){const st=v.n.steer;if(!st)return;const old=v.n.steer_
   const clamp_=new THREE.Mesh(new THREE.BoxGeometry(.034,.03,.03),body.material);clamp_.position.set(0,-.04,-.014);
   for(const m of[body,hood,clamp_])m.castShadow=true;g.add(body,hood,glass,clamp_);
   // the glass faces the rider: backwards and well up
-  const f=new THREE.Vector3(-Math.cos(.82),Math.sin(.82),0),r=new THREE.Vector3(0,0,1),u=new THREE.Vector3().crossVectors(f,r);g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r,u,f));g.position.set(-.165,.775,0);st.add(g);
-  let last='';v.dash=()=>{const k=[Math.round(v.kmh),Math.ceil(v.fuel*10),v.md,v.rider,v.light.intensity>0,(v.odo||0)/1000|0].join();if(k===last)return;last=k;drawDash(x,v,480,160);t.needsUpdate=true};v.dash()}
+  const f=new THREE.Vector3(-Math.cos(.82),Math.sin(.82),0),r=new THREE.Vector3(0,0,1),u=new THREE.Vector3().crossVectors(f,r);g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r,u,f));g.position.set(-.165*(v.s.kx||1),.775*(v.s.ky||1),0);g.scale.z=1;st.add(g);
+  let last='';v.dash=()=>{const k=[Math.round(v.kmh),Math.ceil(v.fuel*10),v.md,v.rider,v.light?.intensity>0,(v.odo||0)/1000|0].join();if(k===last)return;last=k;drawDash(x,v,480,160);t.needsUpdate=true};v.dash()}

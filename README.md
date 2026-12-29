@@ -29,3 +29,7 @@ Fan-made. Interiors, people, jobs and pay are made up. Business names in the tow
 Update 5: `src/bikeshop.js` is Bum Bike, the made-up shop in town (plot in `SHOP`, `src/homesite.js`), `src/paint.js` resprays bikes, and `CARS_ON_MAIN` in `src/npc.js` switches traffic on the main roads on or off.
 
 Explosions live in `src/blast.js` (look and force). Their flipbook is a 3D fire simulation: `python3 tools/bake_blast.py 120` writes `public/fx/`.
+
+## Bikes
+
+Every bike and scooter is one entry in `SPEC` (`src/vehicle.js`) plus `public/models/<id>.glb` and `pic_<id>.webp`. The player has two places, `beta` (petrol) and `scooter` (electric); `Vehicle.dress(id)` puts a model on one of them. `game.own` lists the models owned, `game.cur` the one in each place, `game.ups` the fittings per model. Models come from `tools/blender/{beta,moto,scooter}.py`, pictures from `thumbs.py`. Add new ids at the end of `SPEC` or raise `VER` in `src/net.js`, because players send each other the index.
