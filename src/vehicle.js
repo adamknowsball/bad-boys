@@ -35,7 +35,7 @@ export class Vehicle{
   /** c: throttle 0..1, brake 0..1, steer -1..1 (left +), lean back 1 / forward -1, hand 0/1 */
   update(dt,c){const s=this.s;let n=Math.ceil(dt/H);n=Math.min(n,24);const h=dt/n;this.surf=surface(this.p.x,this.p.z);this.thr=damp(this.thr,c.throttle,14,dt);const powered=this.fuel>0;
     const sp=Math.abs(this.v),str=lerp(s.steer,.050,Math.min(1,Math.pow(sp/18,.55)));this.steer=damp(this.steer,c.steer*str,sp>6?3.4:5.5,dt);
-    {const was=this.nb;this.nb=!!(c.nos&&s.nos&&powered&&this.nos>(was?0:.12));this.nos=this.nb?Math.max(0,this.nos-dt/3.2):Math.min(1,this.nos+dt/13)}const wasAir=!this.gF&&!this.gR;for(let i=0;i<n;i++)this.step(h,c,powered);
+    if(this.flat>0)this.flat-=dt;{const was=this.nb;this.nb=!!(c.nos&&s.nos&&powered&&this.nos>(was?0:.12));this.nos=this.nb?Math.max(0,this.nos-dt/3.2):Math.min(1,this.nos+dt/13)}const wasAir=!this.gF&&!this.gR;for(let i=0;i<n;i++)this.step(h,c,powered);
     // horizontal collisions, hull approximated by two circles
     const f=this.fwd();for(const o of[s.a*.8,-s.b*.8]){const q={x:this.p.x+f.x*o,z:this.p.z+f.z*o},x0=q.x,z0=q.z;const a=collide(q,s.width,this.p.y+.25,this.p.y+1.2),b=collideTrees(q,s.width*.7),k=a||b;if(k){this.p.x+=q.x-x0;this.p.z+=q.z-z0;const vn=-(this.v*(f.x*k.nx+f.z*k.nz));if(vn>0){this.ev.push(['hit',vn]);const g=Math.max(0,1-vn*.09);this.v*=(1-Math.abs(f.x*k.nx+f.z*k.nz)*1.15)*g;this.vs*=.3;const cr=f.x*k.nz-f.z*k.nx;this.yaw+=clamp(cr*-.02*vn,-.1,.1);this.w-=vn*.12}}}
     if(!inMap(this.p.x,this.p.z,14)){keep(this.p,14);this.v*=.9;this.ev.push(['edge',0])}
@@ -53,7 +53,7 @@ export class Vehicle{
     const mx=Math.max(gf-yF-(s.trF-s.sagF)*1.25,gr-yR-(s.trR-s.sagR)*1.25);if(mx>0){this.p.y+=mx;if(this.vy<0)this.vy*=.4}
     const slope=clamp((gf-gr)/(s.a+s.b),-1.6,1.6),sl=Math.atan(slope);
     // longitudinal
-    let Fx=0;const mu=sf.mu*(s.grip||1),v=this.v,av=Math.abs(v);let drive=0;const VM=s.vmax*(this.nb?1.22:1)*CH.top;if(pw&&c.throttle>0){const e=this.kind==='scooter',t=av/(VM*(e?MODE_V[this.md]:1));drive=c.throttle*s.F*(this.nb?1.8:1)*CH.pow*(e?MODE_F[this.md]:1)*(1-Math.pow(clamp(t,0,1),2.6))*(this.shift>0?.25:1)*(c.lean>0?1.25:1)}
+    let Fx=0;const mu=sf.mu*(s.grip||1)*(this.flat>0?.72:1),v=this.v,av=Math.abs(v);let drive=0;const VM=s.vmax*(this.nb?1.22:1)*CH.top*(this.flat>0?.42:1);if(pw&&c.throttle>0){const e=this.kind==='scooter',t=av/(VM*(e?MODE_V[this.md]:1));drive=c.throttle*s.F*(this.nb?1.8:1)*CH.pow*(e?MODE_F[this.md]:1)*(1-Math.pow(clamp(t,0,1),2.6))*(this.shift>0?.25:1)*(c.lean>0?1.25:1)}
     let br=0;if(c.brake>0){if(v>.25)br=-c.brake*s.brake;else if(v>-1.6)br=-s.m*1.4*c.brake}
     const hd=c.hand&&!this.wh;if(hd&&av>.2)br-=Math.sign(v)*s.brake*.45;const cap=mu*Fr*1.05*CH.pow;this.slip=damp(this.slip,drive>cap*.98&&this.gR?1:0,8,h);drive=this.gR?Math.min(drive,cap):0;const bc=mu*(Ff+Fr)*.95;br=on?clamp(br,-bc,bc):0;Fx=drive+br;
     const load=clamp((Ff+Fr)/(s.m*G),0,1.5);let ax=Fx/s.m-(on?G*Math.sin(sl)*Math.min(1,load):0)-Math.sign(v)*(on?sf.drag*G*.5*Math.min(1,load)+s.roll*.6:0)-s.air*v*av/s.m;if(!c.throttle&&!c.brake&&on&&av<.4&&Math.abs(slope)<.12){ax=0;this.v*=.96}this.v+=ax*h;

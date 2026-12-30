@@ -68,13 +68,13 @@ export class Blast{
 /** what the blast wave does to the player, the bikes, the traffic and people walking by. Returns how hard it hit the player, 0..1 */
 export function impact(g,p,pw,o={}){const P=g.pl,d=p.distanceTo(g.cam.position),pd=p.distanceTo(V(P.p.x,P.p.y+.8,P.p.z)),A=reach(pw),r=V(1,0,0).applyQuaternion(g.cam.quaternion),q=p.clone().sub(g.cam.position).normalize();sfx.bang(d,q.dot(r),o.echo||0,pw);
   const far=16+pw*pw*70;if(d<far)P.shake=Math.max(P.shake,Math.min(2,(1-d/far)*(.55+pw*1.5)));let f=clamp(1-pd/A,0,1);if(f>0&&castBoxes(p.x,p.y+.4,p.z,P.p.x,P.p.y+1,P.p.z,.02)<.98)f*=.25;if(P.room||CH.god||P.fly)f=0;
-  if(o.sky)return 0;
+  if(o.sky)return 0;if(!o.friend)g.town.pol?.bang(p,pw,g);
   if(f>.08&&P.mode!=='sit'){g.post.u.hurt.value=Math.max(g.post.u.hurt.value,Math.min(1,.3+f*pw*1.4));if(pw>.5)sfx.ears(f*pw)}
   if(pw>.5&&(P.mode==='foot'||P.mode==='ride')){const k=V(P.p.x-p.x,0,P.p.z-p.z);if(k.lengthSq()<.01)k.set(1,0,0);k.normalize();const hard=f*(.35+pw);
     if(P.mode==='foot'&&hard>.12){k.multiplyScalar(2+hard*8);P.mode='fall';P.ft=0;P.fv=V(k.x,2.4+hard*5.2,k.z);P.p.y+=.6;o.say?.()}
     else if(P.mode==='ride'){if(hard>.34){const v=P.v;P.crash();P.fv.addScaledVector(k,3+hard*8);P.fv.y+=1+hard*4;v.yaw+=R();o.say?.()}else if(hard>.05){P.v.lv+=(R()>0?1:-1)*hard*9;P.v.w+=hard*2.5}}}
   if(pw>.5){for(const n of['beta','scooter']){const v=g.v[n];if(v===P.v||v.fallen)continue;const e=1-v.p.distanceTo(p)/A;if(e*(.35+pw)>.24){const a=Math.atan2(-(v.p.z-p.z),v.p.x-p.x);v.fallen=1;v.v=Math.cos(a-v.yaw)*(3+e*8)*pw;sfx.clunk(.5)}}
-    let al=1e9;for(const c of[...g.town.cars,g.ms.v?.mayor||g.ms.mayor]){if(!c||!c.root.visible)continue;const e=c.p.distanceTo(p),j=clamp(1-e/(A*1.5),0,1)*pw;if(j>.03){c.jolt=Math.max(c.jolt||0,j);c.jt=0;c.js=(c.p.x-p.x)*Math.sin(c.yaw)+(c.p.z-p.z)*Math.cos(c.yaw)>0?1:-1;c.halt=2.5+j*3;c.v*=.3}if(e<8+pw*26)al=Math.min(al,c.p.distanceTo(P.p))}
+    let al=1e9;for(const c of[...g.town.cars,...(g.town.pol?.cars()||[]),g.ms.v?.mayor||g.ms.mayor]){if(!c||!c.root.visible)continue;const e=c.p.distanceTo(p),j=clamp(1-e/(A*1.5),0,1)*pw;if(j>.03){c.jolt=Math.max(c.jolt||0,j);c.jt=0;c.js=(c.p.x-p.x)*Math.sin(c.yaw)+(c.p.z-p.z)*Math.cos(c.yaw)>0?1:-1;c.halt=2.5+j*3;c.v*=.3}if(e<8+pw*26)al=Math.min(al,c.p.distanceTo(P.p))}
     for(const s of g.park?.S||[]){if(Math.abs(s.x-p.x)<40&&Math.hypot(s.x-p.x,s.z-p.z)<8+pw*30)al=Math.min(al,Math.hypot(s.x-P.p.x,s.z-P.p.z))}
     if(al<1e8&&!(g.alarmT>performance.now())){g.alarmT=performance.now()+6000;setTimeout(()=>sfx.caralarm(al),500)}}
   for(const n of g.town.folk)if(n.path){const e=Math.hypot(n.p.x-p.x,n.p.z-p.z);if(e<4+A*1.6&&pw>.5){n.flee=4+Math.random()*3;n.fx=p.x;n.fz=p.z}}

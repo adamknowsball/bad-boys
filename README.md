@@ -39,3 +39,10 @@ Every bike and scooter is one entry in `SPEC` (`src/vehicle.js`) plus `public/mo
 - `src/style.js` is the customization studio, `src/paint.js` holds the colours, patterns and finishes and dresses bikes (`dressBike`) and riders (`dressRider`). Looks are saved in `game.sty` (per model) and `game.fit` (rider) and are sent to friends.
 - `src/admin.js` is the F4 menu. Only a salted hash of the password is stored (`src/adminkey.json`). Change it with `printf '%s' 'new password' | node tools/admin-password.mjs`, then build. It all runs in the player's browser, so it keeps players out but is not real security.
 - `src/school.js`: 16 classroom pranks (4 a day), corridor pranks in the break, and a second lesson that rotates between history, PE and chemistry.
+
+## Police and the story together (update 11)
+
+- `src/police.js`: wanted stars (`g.heat` 0 to 5.5). More stars bring more cars, officers on foot, road blocks with spikes and, at five, a helicopter. Stars fade when nobody sees you. `ghosts()` draws the police that chase a friend.
+- `src/coop.js`: the story with friends. Everyone uses the host's house, day and clock; money, bikes and street cred are saved per player (`badboys.coop` for the host, `badboys.coopg` for a guest, the single player save is never touched). `net.js` passes its messages on as type `k`.
+- A lesson starts when everybody sits (or after a wait, or with F). The lowest seat number that still answers leads the class (`Class.boss`) and sends its state; the others follow and send what they do. Coming late joins the running lesson.
+- Raise `VER` in `src/net.js` whenever the messages change.
