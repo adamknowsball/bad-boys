@@ -10,7 +10,7 @@ export async function makeTerrain(scene){
   const n=W.nx,nz_=W.nz,ht=new THREE.DataTexture(W.h,n,nz_,THREE.RedFormat,THREE.FloatType);ht.minFilter=ht.magFilter=THREE.NearestFilter;ht.needsUpdate=true;
   // normals precomputed at 2 m so lighting is stable across LODs
   const nd=new Uint8Array(n*nz_*4);for(let j=0;j<nz_;j++)for(let i=0;i<n;i++){const a=W.h[j*n+Math.max(0,i-1)],b=W.h[j*n+Math.min(n-1,i+1)],c=W.h[Math.max(0,j-1)*n+i],d=W.h[Math.min(nz_-1,j+1)*n+i];let x=(a-b)/4,z=(c-d)/4,l=1/Math.hypot(x,1,z),k=(j*n+i)*4;nd[k]=(x*l*.5+.5)*255;nd[k+1]=l*255;nd[k+2]=(z*l*.5+.5)*255;nd[k+3]=255}
-  const nt=new THREE.DataTexture(nd,n,nz_);nt.minFilter=nt.magFilter=THREE.LinearFilter;nt.needsUpdate=true;const nz=dt(noise);nz.wrapS=nz.wrapT=THREE.RepeatWrapping;nz.generateMipmaps=true;nz.minFilter=THREE.LinearMipmapLinearFilter;
+  const nt=new THREE.DataTexture(nd,n,nz_);nt.minFilter=nt.magFilter=THREE.LinearFilter;nt.needsUpdate=true;nt.onUpdate=()=>{nt.image={data:null,width:n,height:nz_}};const nz=dt(noise);nz.wrapS=nz.wrapT=THREE.RepeatWrapping;nz.generateMipmaps=true;nz.minFilter=THREE.LinearMipmapLinearFilter;
   Object.assign(TU,{tH:{value:ht},tN:{value:nt},tSdf:{value:dt(W.sdf,W.mw,W.mh)},tMask:{value:dt(W.mask,W.mw,W.mh)},tMask2:{value:dt(W.mask2,W.mw,W.mh)},tAlb:{value:alb},tNrm:{value:nrm},tNoise:{value:nz},uSize:{value:new THREE.Vector2(W.sx,W.sz)},uOrg:{value:new THREE.Vector2(W.x0,W.z0)},uStep:{value:W.step}});
   const mat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0});mat.onBeforeCompile=s=>{Object.assign(s.uniforms,TU);fogUniforms(s);
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>

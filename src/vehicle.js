@@ -35,7 +35,7 @@ export class Vehicle{
   /** c: throttle 0..1, brake 0..1, steer -1..1 (left +), lean back 1 / forward -1, hand 0/1 */
   update(dt,c){const s=this.s;let n=Math.ceil(dt/H);n=Math.min(n,24);const h=dt/n;this.surf=surface(this.p.x,this.p.z);this.thr=damp(this.thr,c.throttle,14,dt);const powered=this.fuel>0;
     const sp=Math.abs(this.v),str=lerp(s.steer,.050,Math.min(1,Math.pow(sp/18,.55)));this.steer=damp(this.steer,c.steer*str,sp>6?3.4:5.5,dt);
-    if(this.flat>0)this.flat-=dt;{const was=this.nb;this.nb=!!(c.nos&&s.nos&&powered&&this.nos>(was?0:.12));this.nos=this.nb?Math.max(0,this.nos-dt/3.2):Math.min(1,this.nos+dt/13)}const wasAir=!this.gF&&!this.gR;for(let i=0;i<n;i++)this.step(h,c,powered);
+    if(this.flat>0)this.flat-=dt;{const was=this.nb;this.nb=!!(c.nos&&s.nos&&powered&&this.nos>(was?0:.12));this.nos=this.nb?Math.max(0,this.nos-dt/3.2):Math.min(1,this.nos+dt/13)}const wasAir=!this.gF&&!this.gR;this.jump=this.surf.mx||this.jump&&wasAir;for(let i=0;i<n;i++)this.step(h,c,powered);
     // horizontal collisions, hull approximated by two circles
     const f=this.fwd();for(const o of[s.a*.8,-s.b*.8]){const q={x:this.p.x+f.x*o,z:this.p.z+f.z*o},x0=q.x,z0=q.z;const a=collide(q,s.width,this.p.y+.25,this.p.y+1.2),b=collideTrees(q,s.width*.7),k=a||b;if(k){this.p.x+=q.x-x0;this.p.z+=q.z-z0;const vn=-(this.v*(f.x*k.nx+f.z*k.nz));if(vn>0){this.ev.push(['hit',vn]);const g=Math.max(0,1-vn*.09);this.v*=(1-Math.abs(f.x*k.nx+f.z*k.nz)*1.15)*g;this.vs*=.3;const cr=f.x*k.nz-f.z*k.nx;this.yaw+=clamp(cr*-.02*vn,-.1,.1);this.w-=vn*.12}}}
     if(!inMap(this.p.x,this.p.z,14)){keep(this.p,14);this.v*=.9;this.ev.push(['edge',0])}
@@ -58,7 +58,7 @@ export class Vehicle{
     const hd=c.hand&&!this.wh;if(hd&&av>.2)br-=Math.sign(v)*s.brake*.45;const cap=mu*Fr*1.05*CH.pow;this.slip=damp(this.slip,drive>cap*.98&&this.gR?1:0,8,h);drive=this.gR?Math.min(drive,cap):0;const bc=mu*(Ff+Fr)*.95;br=on?clamp(br,-bc,bc):0;Fx=drive+br;
     const load=clamp((Ff+Fr)/(s.m*G),0,1.5);let ax=Fx/s.m-(on?G*Math.sin(sl)*Math.min(1,load):0)-Math.sign(v)*(on?sf.drag*G*.5*Math.min(1,load)+s.roll*.6:0)-s.air*v*av/s.m;if(!c.throttle&&!c.brake&&on&&av<.4&&Math.abs(slope)<.12){ax=0;this.v*=.96}this.v+=ax*h;
     // lateral
-    const L=s.a+s.b,gripF=on?mu*G*clamp(load,.2,1.3):0;let yr=v*Math.tan(this.steer)/L;const ym=gripF/Math.max(1.5,av)*(hd?1.5:.92);yr=clamp(yr,-ym,ym);if(on){this.yr=damp(this.yr,yr,this.gF?16:3,h)}else this.yr*=1-.6*h;this.yaw+=this.yr*h;this.vs+=this.v*Math.sin(this.yr*h)*1;const lat=(hd?.42:1)*(this.slip>.5?.7:1)*gripF*h*1.05;this.vs=on?(Math.abs(this.vs)<=lat?0:this.vs-Math.sign(this.vs)*lat):this.vs;
+    const L=s.a+s.b,gripF=on?mu*G*clamp(load,.2,1.3):0;let yr=v*Math.tan(this.steer)/L;const ym=gripF/Math.max(1.5,av)*(hd?1.5:.92);yr=clamp(yr,-ym,ym);if(on){this.yr=damp(this.yr,yr,this.gF?16:3,h)}else if(this.jump)this.yr=damp(this.yr,clamp(c.steer*.55,-.55,.55),2.2,h);else this.yr*=1-.6*h;this.yaw+=this.yr*h;this.vs+=this.v*Math.sin(this.yr*h)*1;const lat=(hd?.42:1)*(this.slip>.5?.7:1)*gripF*h*1.05;this.vs=on?(Math.abs(this.vs)<=lat?0:this.vs-Math.sign(this.vs)*lat):this.vs;
     // body
     const Fy=(Ff+Fr)*cy;this.vy+=(Fy/s.m-(on?G:G*CH.grav))*h;this.p.y+=this.vy*h;const lb=c.lean||0;/* a relaxed rider keeps the front down: only leaning back lets the engine lift it */const dT=Fx*s.h*.80;let T=s.a*Ff*cy-s.b*Fr*cy+(lb>0?Math.min(dT,s.m*G*.42):Math.min(dT,W1*s.a*.72));T+=lb*(on?s.m*G*(lb>0?.14+.30*c.throttle:.13):s.I*7.5);
     // wheelie: an upside-down pendulum on the back wheel. Below the balance point it wants down, past it it wants over.
@@ -67,7 +67,8 @@ export class Vehicle{
     if(!this.wh){if(this.gR&&!this.gF&&lb>0&&v>1&&wp>.05){this.wh=true;this.w=Math.min(this.w,.75)}}else if(this.gF||wp<.01||v<.6||this.airT>.35)this.wh=false;
     if(this.wh){const e=this.pitch-this.gs*.6-s.bal,pull=this.thr*Math.min(1,1.6*(1-Math.pow(clamp(av/VM,0,1),2.6)))*(pw?1:0),bk=Math.max(c.hand?1:0,c.brake*.8);T=s.I*(4.2*Math.sin(e)*1.05+5*(pull-.45)-13*bk+(lb>0?.9:lb<0?-2.6:e<-.3?-.4:0)-3.3*this.w+(this.gR?clamp(Fr/(s.m*G)-1,-1,1)*.9:0));if(bk)this.v-=Math.min(Math.max(0,v),bk*2.4*h)}
     else if(on&&!this.gF&&this.pitch-sl>.25)T-=s.m*3.2+this.w*s.m*1.2;if(!this.wh&&on&&!this.gR&&this.pitch-sl<-.35)T+=s.m*4;
-    if(!on&&!this.wh){T-=this.w*s.I*1.7;const vh=Math.max(3,av);if(!lb)T+=(Math.atan2(this.vy,vh)*.55-this.pitch)*s.I*3.2}this.w+=T/s.I*h;this.w=clamp(this.w,-7,7);this.pitch+=this.w*h;
+    if(!on&&this.jump){/* the track's own help: the rider keeps the bike level with where it is flying, leaning still tips it */this.wh=false;const q=clamp(Math.atan2(this.vy,Math.max(5,av))*.8+lb*.38,-.75,.6);T=s.I*(26*(q-this.pitch)-8.5*this.w)}
+    else if(!on&&!this.wh){T-=this.w*s.I*1.7;const vh=Math.max(3,av);if(!lb)T+=(Math.atan2(this.vy,vh)*.55-this.pitch)*s.I*3.2}this.w+=T/s.I*h;this.w=clamp(this.w,-7,7);this.pitch+=this.w*h;
     const cs=on?Math.cos(sl):1;this.p.x+=(this.v*cs*f.x-this.vs*f.z)*h;this.p.z+=(this.v*cs*f.z+this.vs*f.x)*h;
     if(this.vs&&on){const loss=Math.abs(this.vs)*.02*h;this.v*=1-loss}
     // lean follows the turn but softly, and never past about 32 degrees

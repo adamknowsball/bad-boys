@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {W,Q,MAIN,inMap,inTown,cull,tex,clamp,lerp,sstep,baseHeight,pavedMap,setPatch,setPaved,paved,waterD,addBox,rng} from './core.js';
 import {fogUniforms} from './env.js';
 import {TU} from './terrain.js';
+import {n8} from './geo.js';
 // the town has eight times the road length, so its grid is coarser; the shader keeps the edges crisp
 const CH=96,cellAt=x0=>inTown(x0)?1.2:.6,REACH=1.0,ORDER={primary:0,trunk:0,secondary:0,tertiary:0,primary_link:1,trunk_link:1,secondary_link:1,tertiary_link:1,living_street:2,pedestrian:3,cycleway:4,unclassified:1,residential:2,service:3,unknown:4};
 export const R={roads:[]};
@@ -93,7 +94,7 @@ rN=vec3(rt.xy*2.-1.,0.)*mix(.85,.12,far)*(1.-gr*.4);`).replace('#include <roughn
   mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2;R.mat=mat;
   for(const c of R.chunks){const{CELL,K}=c,P=K+1;const id=new Int32Array(P*P).fill(-1),p=[],nn=[],ar=[],ix=[];const at=(i,j)=>{const k=j*P+i;if(id[k]<0){id[k]=p.length/3;const x=c.x0+i*CELL,z=c.z0+j*CELL,y=c.Y[k];p.push(x,y,z);const h=(a,b,s)=>{const q=(j+b)*P+i+a;return i+a>=0&&i+a<P&&j+b>=0&&j+b<P&&c.E[q]<8?c.Y[q]:null};const l=h(-1,0),r=h(1,0),u=h(0,-1),d=h(0,1);const gx=l!==null&&r!==null?(l-r)/2:l!==null?l-y:r!==null?y-r:0,gz=u!==null&&d!==null?(u-d)/2:u!==null?u-y:d!==null?y-d:0,L=Math.hypot(gx,CELL,gz);nn.push(gx/L,CELL/L,gz/L);ar.push(c.A[k*4],c.A[k*4+1],c.A[k*4+2],c.A[k*4+3])}return id[k]};
     for(let j=0;j<K;j++)for(let i=0;i<K;i++){const k=j*P+i,E=c.E;if(E[k]>8||E[k+1]>8||E[k+P]>8||E[k+P+1]>8)continue;const A=at(i,j),B=at(i+1,j),C=at(i,j+1),D=at(i+1,j+1);ix.push(A,C,B,B,C,D)}
-    if(!ix.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nn,3));g.setAttribute('aR',new THREE.Float32BufferAttribute(ar,4));g.setIndex(ix);c.A=null;g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;scene.add(m);cull(m,c.x0+48,c.z0+48,2600)}
+    if(!ix.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',n8(nn));g.setAttribute('aR',new THREE.Float32BufferAttribute(ar,4));g.setIndex(ix);c.A=null;g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;scene.add(m);cull(m,c.x0+48,c.z0+48,2600)}
   furniture(scene)}
 
 function furniture(scene){const r=rng(77),posts=[],rail=[],man=[];

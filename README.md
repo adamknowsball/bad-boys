@@ -14,7 +14,7 @@ A 3D browser game about a teenager in Záskalie, Slovakia. Wake up, ride a Beta 
 - `public/`: baked map, textures, models.
 - `tools/`: scripts that made those files. `bake_world.py` map, `textures.py`, `people.py`, `blender/` bikes and car (Blender Python), `helmet.py`, `road_tex.py`, `sounds.py`, `voices.py`. `tools/test/physics.mjs` checks the riding physics.
 
-There is one map (`public/world/`, 10.8 x 7 km): Záskalie, the gorge, Považská Teplá and Považská Bystrica. `village.js` builds Záskalie in detail, `town.js` builds everything else with detailed blocks only around the player, `jobs.js` holds the town jobs and `work.js` joins them with the village missions. `tools/bake_world.py` bakes the map; run `tools/bake_homes.py` after it, which finds the houses the player's home can replace (`homes.json`). `homesite.js` puts the home on the picked plot; `?house=N` tries one. `net.js` is the multiplayer: a room code, PeerJS to connect, the room's owner passes the messages on. `?peerport=N` uses a local PeerServer for testing.
+There is one map (`public/world/`, 10.8 x 12.2 km): Záskalie, the gorge, Považská Teplá, Považská Bystrica, Udiča and Sverepec. `village.js` builds Záskalie in detail, `town.js` builds everything else with detailed blocks only around the player, `jobs.js` holds the town jobs and `work.js` joins them with the village missions. `tools/bake_world.py` bakes the map; run `tools/bake_homes.py` after it, which finds the houses the player's home can replace (`homes.json`), then `tools/keep_homes.py <old public/world>` so that nobody loses the house they picked. `homesite.js` puts the home on the picked plot; `?house=N` tries one. `net.js` is the multiplayer: a room code, PeerJS to connect, the room's owner passes the messages on. `?peerport=N` uses a local PeerServer for testing.
 
 ## Credits
 
@@ -39,6 +39,9 @@ Every bike and scooter is one entry in `SPEC` (`src/vehicle.js`) plus `public/mo
 - `src/style.js` is the customization studio, `src/paint.js` holds the colours, patterns and finishes and dresses bikes (`dressBike`) and riders (`dressRider`). Looks are saved in `game.sty` (per model) and `game.fit` (rider) and are sent to friends.
 - `src/admin.js` is the F4 menu. Only a salted hash of the password is stored (`src/adminkey.json`). Change it with `printf '%s' 'new password' | node tools/admin-password.mjs`, then build. It all runs in the player's browser, so it keeps players out but is not real security.
 - `src/school.js`: 16 classroom pranks (4 a day), corridor pranks in the break, and a second lesson that rotates between history, PE and chemistry.
+
+## Motocross in Sverepec (update 13)
+`mx.js` shapes the track from the centre line in `tools/mxtrack.json` (baked into `world.json` as `mx`), keeps lap times and runs the races. The grounds, the hills, the length (about 1,750 m) and the direction (counterclockwise) are real. The exact corners and the jumps are our own. Jumps are the list `F` at the top, in metres along the track.
 
 ## Boxing (update 12)
 `src/box.js`: F puts the gloves on, click is a jab, a held click a hard punch, right mouse or Q blocks. Friends (`t:'b'` messages in `src/net.js`: the attacker says "hit", the one who is hit decides about block and damage), grown men in the street and officers can be punched. Children, women and grandpa only run away, and nobody bleeds. The ring stands in the school yard (`S.spots.ring` in `src/sites.js`), its three opponents are the `RING` list.

@@ -9,7 +9,7 @@ from scipy.spatial import cKDTree
 from shapely.geometry import shape,Polygon,LineString,Point,box
 from shapely.ops import unary_union
 G='/tmp/geo/';OUT='public/world/'
-X0,Z0,SX,SZ=-9216.,-4224.,10752.,7008.;STEP=2.;NX,NZ=int(SX/STEP)+1,int(SZ/STEP)+1;MW,MH=6720,4380;PX=SX/MW;TX=-2500.
+X0,Z0,SX,SZ=-9216.,-4224.,10752.,12192.;STEP=2.;NX,NZ=int(SX/STEP)+1,int(SZ/STEP)+1;MW,MH=5376,6096;PX=SX/MW;TX=-2500.
 LON0,LAT0=18.5140,49.1360;KX=111320*math.cos(math.radians(LAT0))*1.0015;KY=111210.
 rng=np.random.default_rng(7)
 def ll(lon,lat):return (lon-LON0)*KX,-(lat-LAT0)*KY
@@ -27,7 +27,7 @@ def L(n):
   # four downloads that overlap: keep every feature once
   if n not in _c:
     o=[];seen=set()
-    for d in('','pov/','ext/','udi/'):
+    for d in('','pov/','ext/','udi/','sov/'):
       for f in json.load(open(G+d+n+'.json')):
         k=json.dumps(f['geom'])
         if k not in seen:seen.add(k);o.append((tr(f['geom']),f['p']))
@@ -35,7 +35,7 @@ def L(n):
   return _c[n]
 B=box(X0,Z0,X0+SX,Z0+SZ)
 # ---------- height
-H0=np.load(G+'big/h.npy').astype(float)
+H0=np.load(G+'big2/h.npy').astype(float)
 axx=np.linspace(X0,X0+SX,NX);axz=np.linspace(Z0,Z0+SZ,NZ)
 def tilepx(lon,lat,z,x0,y0):
   n=2**z;return((lon+180)/360*n-x0)*256,((1-np.arcsinh(np.tan(np.radians(lat)))/math.pi)/2*n-y0)*256
@@ -70,6 +70,14 @@ def pad(x,z,w,d,a):
 pads=[(pad(*q['r']),q['name']) for q in SITES['pads']]
 clear=unary_union([p.buffer(3) for p,_ in pads])
 bld=[(g,p) for g,p in bld if not g.intersects(clear)]
+# ---------- motocross track in Sverepec: our own line inside the real grounds, closed Catmull-Rom curve through mxtrack.json
+def mxline():
+  C=np.array(json.load(open('tools/mxtrack.json')),float);n=len(C);O=[]
+  for i in range(n):
+    p0,p1,p2,p3=C[i-1],C[i],C[(i+1)%n],C[(i+2)%n]
+    for t in np.arange(0,1,.05):O.append(.5*(2*p1+(p2-p0)*t+(2*p0-5*p1+4*p2-p3)*t*t+(3*p1-p0-3*p2+p3)*t**3))
+  O=np.array(O+[O[0]]);s=np.r_[0,np.cumsum(np.hypot(*np.diff(O,axis=0).T))];m=int(round(s[-1]));d=np.linspace(0,s[-1],m,endpoint=False);return np.c_[np.interp(d,s,O[:,0]),np.interp(d,s,O[:,1])],s[-1]
+NKC=next(g for g,p in L('land_use') if 'motocross' in json.dumps(p));MX,MXL=mxline();MXA=LineString(np.r_[MX,MX[:1]]);print('track',MXL)
 # ---------- densify + smooth road profiles
 def dens(l,st=2.0):
   n=max(2,int(l.length/st));d=np.linspace(0,l.length,n);return np.array([l.interpolate(t).coords[0] for t in d]),d
@@ -102,7 +110,10 @@ def raster(gs,n,fill=1,w=None):
 # gorge walls -------------------------------------------------
 tert=[r['l'] for r in roads if r['c'] in('tertiary','secondary')]
 pts=np.concatenate([dens(l,1.)[0] for l in tert]);tree=cKDTree(pts)
-dr,ir=tree.query(np.c_[X.ravel(),Z.ravel()],distance_upper_bound=90,workers=-1)
+def near(t,r,pts,k=1):  # nearest points, only asked where something is close
+  m=np.zeros((NZ,NX),bool);j=((pts-[X0,Z0])/STEP).round().astype(int);j=j[(j[:,0]>=0)&(j[:,0]<NX)&(j[:,1]>=0)&(j[:,1]<NZ)];m[j[:,1],j[:,0]]=True
+  m=(distance_transform_edt(~m)*STEP<r+3).ravel();q=np.nonzero(m)[0];d,i=t.query(np.c_[X.ravel()[q],Z.ravel()[q]],k=k,distance_upper_bound=r,workers=-1);return q,d,i
+q_,d_,i_=near(tree,90,pts);dr=np.full(X.size,np.inf);ir=np.zeros(X.size,int);dr[q_]=d_;ir[q_]=i_
 ok=np.isfinite(dr);roadh=np.full(X.size,0.);
 Hs=gaussian_filter(H,6);ph=smp(Hs,pts[:,0],pts[:,1]);roadh[ok]=ph[ir[ok]]
 dr=np.where(ok,dr,90).reshape(X.shape);roadh=roadh.reshape(X.shape)
@@ -136,7 +147,7 @@ for l in waters:
   p,_=dens(l,1.5);y=gaussian_filter1d(smp(H,p[:,0],p[:,1]),10,mode='nearest')
   y=np.minimum.accumulate(y) if y[0]>=y[-1] else np.minimum.accumulate(y[::-1])[::-1]
   wp.append(p);wh.append(y)
-WP=np.concatenate(wp);WY=np.concatenate(wh);d,i=cKDTree(WP).query(np.c_[X.ravel(),Z.ravel()],distance_upper_bound=60,workers=-1)
+WP=np.concatenate(wp);WY=np.concatenate(wh);q_,d_,i_=near(cKDTree(WP),60,WP);d=np.full(X.size,np.inf);i=np.zeros(X.size,int);d[q_]=d_;i[q_]=i_
 f=np.isfinite(d);hw.ravel()[f]=WY[i[f]];dw=np.where(f,d,60).reshape(H.shape)
 # river, canal and reservoir: flat water level per body, cut 2.6 m deep with sloped banks
 LK=[]
@@ -167,13 +178,16 @@ for lev in (4,3,2,1,0):
         ix=np.arange(len(p));y=y.copy();y[il]=np.interp(ix[il],ix[~il],y[~il])+.6
     y=gaussian_filter1d(y,sg,mode='nearest');RP.append(p);RY.append(y+(.12 if lev<2 else 0));RW.append(np.full(len(p),r['w']/2))
   RP=np.concatenate(RP);RY=np.concatenate(RY);RW=np.concatenate(RW)
-  dd,ii=cKDTree(RP).query(np.c_[X.ravel(),Z.ravel()],k=4,distance_upper_bound=16,workers=-1)
+  Q_,dd,ii=near(cKDTree(RP),16,RP,4)
   g=np.isfinite(dd);w=np.where(g,1/(np.where(g,dd,1)+.05)**2,0);s=w.sum(1);m=s>0
-  iy=np.where(g,ii,0);y=np.zeros(X.size);y[m]=((RY[iy]*w).sum(1)[m]/s[m]);half=RW[iy[:,0]]
+  iy=np.where(g,ii,0);y=np.zeros(len(Q_));y[m]=((RY[iy]*w).sum(1)[m]/s[m]);half=RW[iy[:,0]]
   d0=np.where(m,dd[:,0],99);sh={0:1.4,1:1.0,2:.8,3:.5,4:.2}[lev];bl={0:6,1:4.5,2:3.5,3:3,4:1.5}[lev]
-  bl=np.where(do.ravel()<9,.6,bl) if LK else bl
+  bl=np.where(do.ravel()[Q_]<9,.6,bl) if LK else bl
   t=np.clip((d0-half-sh)/bl,0,1);t=t*t*(3-2*t)
-  hh=H.ravel();hh=np.where(m,y*(1-t)+hh*t,hh);H=hh.reshape(H.shape)
+  hh=H.ravel().copy();hh[Q_]=np.where(m,y*(1-t)+hh[Q_]*t,hh[Q_]);H=hh.reshape(H.shape)
+# the motocross track gets its own smooth bed; the game lays the shaped dirt with the jumps on top of it
+my=smp(gaussian_filter(H,2),MX[:,0],MX[:,1]);my=gaussian_filter1d(my,9,mode='wrap');Q_,dd,ii=near(cKDTree(MX),36,MX,3);g=np.isfinite(dd);w=np.where(g,1/(np.where(g,dd,1)+.1)**2,0);s=w.sum(1);m=s>0;y=np.zeros(len(Q_));y[m]=(my[np.where(g,ii,0)]*w).sum(1)[m]/s[m]
+t=np.clip((np.where(m,dd[:,0],99)-7.5)/24,0,1);t=t*t*(3-2*t);hh=H.ravel().copy();hh[Q_]=np.where(m,(y-.35)*(1-t)+hh[Q_]*t,hh[Q_]);H=hh.reshape(H.shape)
 for q in SITES.get('jumps',[]):  # dirt jumps: kicker, gap, landing (direction a, atan2(dz,dx))
   c,sn=math.cos(q['a']),math.sin(q['a']);u=(X-q['x'])*c+(Z-q['z'])*sn;v=-(X-q['x'])*sn+(Z-q['z'])*c;h=q['h'];L1=h*3.6;gap=2.6+h*1.6;L2=h*4.6
   up=np.where((u>-L1)&(u<=0),((u+L1)/L1)**1.5,0)+np.where((u>0)&(u<1.8),1-u/1.8,0)
@@ -195,6 +209,9 @@ for k,(g,nm) in enumerate(allpads):
   padh[k]=y;t=np.clip((ds-1.2)/(r-1.2),0,1);t=t*t*(3-2*t)
   H[j0:j1,i0:i1]=y*(1-t)+H[j0:j1,i0:i1]*t
 # ---------- masks (2048)
+for v in 'X Z lon lat px py dr ir ok roadh Hs Hwall wall fall gmask edge n1 n2 hw dw d i f bank rockm_ lv nn v wt di hh up dn Hc dd ii w g t u rp cl'.split():
+  if v in globals() and v!='rockm':del globals()[v]
+import gc;gc.collect()
 print('masks')
 def sdf(rs,maxd=9.):
   if not rs:return np.full((MH,MW),maxd)
@@ -236,7 +253,7 @@ hN=lambda x,z:float(smp(H,[x],[z])[0])
 # ---------- trees
 print('trees')
 f2=gaussian_filter(FR,1);trees=[]
-cell=6.4;TS=6;tx,tz=np.meshgrid(np.arange(X0+4,X0+SX-4,cell),np.arange(Z0+4,Z0+SZ-4,cell));tx=tx+rng.uniform(-2.7,2.7,tx.shape);tz=tz+rng.uniform(-2.7,2.7,tz.shape);tx=tx.ravel().clip(X0+3,X0+SX-3);tz=tz.ravel().clip(Z0+3,Z0+SZ-3)
+cell=6.4;TS=5;tx,tz=np.meshgrid(np.arange(X0+4,X0+SX-4,cell),np.arange(Z0+4,Z0+SZ-4,cell));tx=tx+rng.uniform(-2.7,2.7,tx.shape);tz=tz+rng.uniform(-2.7,2.7,tz.shape);tx=tx.ravel().clip(X0+3,X0+SX-3);tz=tz.ravel().clip(Z0+3,Z0+SZ-3)
 I=((tz-Z0)/PX).astype(int);J=((tx-X0)/PX).astype(int)
 allr=np.minimum(np.minimum(pav,trk+.4),pth+.9)
 pr=f2[I,J]*np.where(rk[I,J]>.35,.10,1)*np.where(tx<TX,.75,1)
@@ -255,7 +272,7 @@ pp=np.where(sc>0,.35,0)+np.where((wat[I,J]>.8)&(wat[I,J]<5),.38,0)+np.where((yar
 for a in np.nonzero(op&(rng.random(tx.size)<pp))[0]:
   y=yard[I[a],J[a]]>.5;k=3 if y or rng.random()<.5 else int(rng.choice([0,2,4]));trees.append((tx[a],tz[a],k,rng.uniform(.6,1.1) if k!=4 else rng.uniform(.7,1.2)))
 print('trees',nf,len(trees))
-T=np.array(trees);T=T[~shapely.contains_xy(clear.buffer(2),T[:,0],T[:,1])]
+T=np.array(trees);T=T[shapely.distance(MXA,shapely.points(T[:,:2]))>9+T[:,3]*2];T=T[~shapely.contains_xy(clear.buffer(2),T[:,0],T[:,1])]
 tb=np.zeros(len(T),dtype=[('x','<i2'),('z','<i2'),('k','u1'),('s','u1')]);tb['x']=np.round((T[:,0]-X0-SX/2)*TS);tb['z']=np.round((T[:,1]-Z0-SZ/2)*TS);tb['k']=T[:,2];tb['s']=T[:,3]*100
 open(OUT+'trees.bin','wb').write(gzip.compress(tb.tobytes(),9))
 # ---------- buildings
@@ -274,6 +291,7 @@ for k,(g,p) in enumerate(bld):
   o=dict(x=round(cx,2),z=round(cz,2),w=round(w,2),d=round(d,2),a=round(a,4),y=round(padh[k]-BASE,2),A=round(g.area),fx=round(n.x,1),fz=round(n.y,1))
   if g.area/(w*d)<.9:o['poly']=[[round(u,2),round(v,2)] for u,v in list(g.exterior.coords)[:-1]]
   if p.get('class'):o['c']=p['class']
+  if NKC.contains(Point(cx,cz)):o['f']=1;o['c']='service' if g.area>90 else 'shed'
   if p.get('num_floors'):o['f']=p['num_floors']
   if p.get('names'):o['n']=p['names'].get('primary')
   MRR.append(o)
@@ -283,7 +301,13 @@ for g,p in L('infrastructure'):
   if c in('bus_stop','bench','information','viewpoint','gate') and g.geom_type=='Point' and B.contains(g):inf.append(dict(c=c,x=round(g.x,1),z=round(g.y,1)))
 rd=[dict(c=r['c'],w=r['w'],p=1 if r['paved'] else 0,pts=[[round(a,1),round(b,1)] for a,b in np.array(r['l'].simplify(.25).coords)]) for r in roads]
 ws=[]
-for p,y in zip(wp,wh):ws.append(dict(pts=[[round(a,1),round(hN(a,b)-BASE+.38,2),round(b,1)] for a,b in p[::2]]))
+for p,y in zip(wp,wh):
+  run=[]
+  for a,b in list(p[::2])+[(None,None)]:   # the stream runs through a pipe under the track
+    if a is None or MXA.distance(Point(a,b))<7.5:
+      if len(run)>1:ws.append(dict(pts=run))
+      run=[]
+    else:run.append([round(a,1),round(hN(a,b)-BASE+.38,2),round(b,1)])
 ex={}
 if 1:
   # motorway viaduct, railway, pitches, lakes
@@ -302,7 +326,7 @@ if 1:
         br.append(dict(link=link,name=(p.get('names')or{}).get('primary'),pts=[[round(a,1),round(b_,1),round(hN(a,b_)-BASE,1),o_] for (a,b_),o_ in zip(q,on)]))
   rail=[[[round(a,1),round(b_,1)] for a,b_ in np.array(l.simplify(.3).coords)] for g,p in L('segment') if p.get('class')=='standard_gauge' for l in lines(g.intersection(B))]
   po=lambda g:[[round(a,1),round(b_,1)] for a,b_ in g.simplify(.3).exterior.coords]
-  pit=[po(g) for g,p in ld if p.get('class')=='pitch' and g.geom_type=='Polygon' and B.contains(g)]
+  pit=[po(g) for g,p in ld if p.get('class')=='pitch' and g.geom_type=='Polygon' and B.contains(g) and 'motocross' not in json.dumps(p)]
   sq=[po(g) for g,p in ld if p.get('class')=='pedestrian' and g.geom_type=='Polygon' and B.contains(g)]
   par=[po(g) for g,p in L('infrastructure') if p.get('class')=='parking' and g.geom_type=='Polygon' and B.contains(g)]
   lk=[]
@@ -313,7 +337,7 @@ if 1:
   pl=[]
   for g,p in L('place'):
     if g.geom_type=='Point' and B.contains(g) and (p.get('confidence') or 0)>.6 and p.get('names'):pl.append([p['names']['primary'],round(g.x,1),round(g.y,1)])
-  ex=dict(motorway=br,rail=rail,pitch=pit,square=sq,parking=par,lakes=lk,places=pl,ts=TS)
+  ex=dict(motorway=br,rail=rail,pitch=pit,square=sq,parking=par,lakes=lk,places=pl,ts=TS,mx=dict(w=8,pts=[[round(a,2),round(b_,2),round(c_-BASE,2)] for (a,b_),c_ in zip(MX,my)]))
 fe=[g for g,p in ld if p.get('class') in('residential','cemetery')]
 json.dump(dict(x0=X0,z0=Z0,sx=SX,sz=SZ,nx=NX,nz=NZ,step=STEP,tx=TX,base=BASE,buildings=MRR,roads=rd,water=ws,infra=inf,cem=[[ [round(a,1),round(b,1)] for a,b in g.exterior.coords] for g,p in ld if p.get('class')=='cemetery' and g.geom_type=='Polygon' and B.contains(g)],pads=[dict(name=n,y=round(padh[len(bld)+i]-BASE,2),r=SITES['pads'][i]['r']) for i,(p,n) in enumerate(pads)],sites=SITES,**ex),open(OUT+'world.json','w'),separators=(',',':'),ensure_ascii=False)
 # ---------- horizon 24 km
