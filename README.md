@@ -40,6 +40,9 @@ Every bike and scooter is one entry in `SPEC` (`src/vehicle.js`) plus `public/mo
 - `src/admin.js` is the F4 menu. Only a salted hash of the password is stored (`src/adminkey.json`). Change it with `printf '%s' 'new password' | node tools/admin-password.mjs`, then build. It all runs in the player's browser, so it keeps players out but is not real security.
 - `src/school.js`: 16 classroom pranks (4 a day), corridor pranks in the break, and a second lesson that rotates between history, PE and chemistry.
 
+## Boxing (update 12)
+`src/box.js`: F puts the gloves on, click is a jab, a held click a hard punch, right mouse or Q blocks. Friends (`t:'b'` messages in `src/net.js`: the attacker says "hit", the one who is hit decides about block and damage), grown men in the street and officers can be punched. Children, women and grandpa only run away, and nobody bleeds. The ring stands in the school yard (`S.spots.ring` in `src/sites.js`), its three opponents are the `RING` list.
+
 ## Police and the story together (update 11)
 
 - `src/police.js`: wanted stars (`g.heat` 0 to 5.5). More stars bring more cars, officers on foot, road blocks with spikes and, at five, a helicopter. Stars fade when nobody sees you. `ghosts()` draws the police that chase a friend.
